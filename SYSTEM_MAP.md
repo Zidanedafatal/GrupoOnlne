@@ -25,13 +25,15 @@ Aplique [migration_barcas_paralelas_e_meta.sql](supabase/migration_barcas_parale
 
 `supabaseStorage.ts` chama as RPCs. Na demonstração local, `storageService.ts` mantém a chave anterior e armazena barcas adicionais no sufixo `-paralelas` por ambiente. Os dados locais servem apenas para demonstração.
 
-Na vitrine, `Produto.tsx` mostra o emoji inicial do nome ou um monograma de até duas letras. `src/index.css` mantém o espaço de 60 × 60 px e destaca os produtos selecionados com borda verde e ✓.
+Na vitrine, `ClientePage.tsx` renderiza `Produto.tsx` em “Escolha seus produtos”. O utilitário `src/utils/identificarProduto.ts` separa o emoji inicial do título, ignora carrinhos no nome e usa um monograma de até duas letras quando falta emoji. `src/index.css` mantém o espaço de 60 × 60 px e destaca os produtos selecionados com borda verde e ✓.
 
 ## Verificação
 
 `tests/ambiente.test.mjs` aplica as migrações em PGlite e verifica pedidos paralelos, acesso entre ambientes, liberação e saldo físico. `tests/barca.test.mjs` cobre seleção local, reserva acima da meta, cobrança e fluxo normal. Execute `npm run lint`, `npx tsc --noEmit`, `npm test` e `npm run build`.
 
 ## Histórico de Alterações
+
+- 2026-12-30 — Ajustada a leitura de emojis dos cards para tratar espaços invisíveis, seletores de apresentação e carrinhos no texto. Incluídos testes dos títulos e monogramas.
 
 - 2026-12-30 — Substituído o carrinho genérico dos cards por emoji ou monograma com indicação de seleção.
 

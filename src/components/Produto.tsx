@@ -4,19 +4,7 @@ import { BadgeCheck, Minus, Plus } from 'lucide-react'
 import type { ItemBarca, QuantidadesReservadas } from '../types'
 import { calcularProgressoComCarrinho, formatarQuantidade, saldoDisponivel } from '../utils/barcaCalculations'
 import { dinheiro } from '../utils/cliente'
-
-const grafemas = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
-const emojiInicial = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u
-
-function identificarProduto(nome: string) {
-  const texto = nome.trim()
-  const primeiro = grafemas.segment(texto).containing(0)?.segment ?? ''
-  if (emojiInicial.test(primeiro)) {
-    return { emoji: primeiro, titulo: texto.slice(primeiro.length).trimStart() }
-  }
-  const letras = texto.normalize('NFC').match(/[\p{L}\p{N}]/gu)
-  return { monograma: letras?.slice(0, 2).join('').toLocaleUpperCase('pt-BR') ?? primeiro, titulo: texto }
-}
+import { identificarProduto } from '../utils/identificarProduto'
 
 interface Props {
   item: ItemBarca
@@ -34,6 +22,7 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
     atingiuMeta, metaJaAtingidaAntes,
   } = calcularProgressoComCarrinho(reserva.quantidadeNaLista, item.quantidadeMeta, quantidade, propria)
   const { emoji, monograma, titulo } = identificarProduto(item.nome)
+  const nomeAcessivel = titulo || emoji
   const promo = ofertaAtiva(item)
   const [digitado, digitar] = useState<string>()
   const [erro, avisar] = useState('')
@@ -46,11 +35,11 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
     : fmt(baseSemMeuPedido) + ' na lista de ' + fmt(item.quantidadeMeta)
   const composicao = fmt(baseSemMeuPedido) + ' na lista + ' + fmt(quantidade) + ' no seu pedido'
   const falta = (faltando === 1 ? 'falta ' : 'faltam ') + fmt(faltando)
-  return <article className={'produto ' + (quantidade ? 'selecionado' : '')}>
+  return <article className={'produto ' + (quantidade > 0 ? 'selecionado' : '')}>
     <div className="flex items-center gap-3">
       <span aria-hidden className={emoji ? 'foto' : 'foto monograma'}>{emoji ?? monograma}</span>
       <div className="min-w-0 flex-1">
-        <h3 className={titulo ? 'wrap-anywhere' : 'sr-only'}>{titulo || item.nome}</h3>
+        <h3 className={titulo ? 'wrap-anywhere' : 'sr-only'}>{nomeAcessivel}</h3>
         {!item.sobEncomenda && atingiuMeta && <span className="selo"><BadgeCheck size={15} className="shrink-0"/>
           {metaJaAtingidaAntes ? 'Meta da lista atingida!' : 'Meta batida com o seu pedido!'}
         </span>}
@@ -65,8 +54,8 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
           : <span className="verde">Na meta <b>{dinheiro(item.precoComDesconto)}</b></span>}</div>}
       </div>
       <div className="contador">
-        <button aria-label={'Remover ' + item.nome} disabled={fechada || !quantidade} onClick={() => { avisar(''); alterar(Number((quantidade - item.passoQuantidade).toFixed(6))) }}><Minus/></button>
-        <input aria-label={item.nome + ' em ' + item.unidade} disabled={fechada}
+        <button aria-label={'Remover ' + nomeAcessivel} disabled={fechada || !quantidade} onClick={() => { avisar(''); alterar(Number((quantidade - item.passoQuantidade).toFixed(6))) }}><Minus/></button>
+        <input aria-label={nomeAcessivel + ' em ' + item.unidade} disabled={fechada}
           type="number" inputMode={Number.isInteger(item.passoQuantidade) ? 'numeric' : 'decimal'}
           className="!w-16 !p-1 !mt-0 text-center" min="0" step={item.passoQuantidade} max={limite}
           value={digitado ?? quantidade}
@@ -83,7 +72,7 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
           onBlur={() => digitar(undefined)}/>
         <small>{item.unidade}</small>
-        <button aria-label={'Adicionar ' + item.nome} disabled={fechada || proxima > limite} onClick={() => { avisar(''); alterar(proxima) }}><Plus/></button>
+        <button aria-label={'Adicionar ' + nomeAcessivel} disabled={fechada || proxima > limite} onClick={() => { avisar(''); alterar(proxima) }}><Plus/></button>
       </div>
     </div>
     {erro && <small role="alert" className="block text-red-800">{erro}</small>}
@@ -103,7 +92,7 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
       {quantidade > 0 && <small className="block">{composicao}</small>}
     </div>
     <div className={'barra-meta' + (atingiuMeta ? ' atingida' : '')}
-      role="progressbar" aria-label={'Meta de ' + item.nome} aria-valuenow={percentualProjetado}
+      role="progressbar" aria-label={'Meta de ' + nomeAcessivel} aria-valuenow={percentualProjetado}
       aria-valuetext={progresso + (atingiuMeta ? ' · Meta atingida' : ' · ' + falta)}>
       <span className="projecao" style={{ width: percentualProjetado + '%' }}/>
       <span className="base" style={{ width: percentualBase + '%' }}/>
