@@ -14,6 +14,28 @@ export function textoListaEnderecos(pedidos: Pedido[], somentePagos = false) {
   ].join('\n')).join('\n\n')
 }
 
+export async function gerarPdfRotas(pedidos: Pedido[], somentePagos: boolean) {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  const pdf = new jsPDF()
+  const body = filtrarEntregas(pedidos, somentePagos).map((p, i) => {
+    const endereco = p.endereco?.trim().replace(/\s+/g, ' ')
+    const destino = !endereco ? 'Endereço não informado'
+      : /uberl[âa]ndia/i.test(endereco.normalize('NFC')) ? endereco : endereco + ', Uberlândia - MG'
+    const notas = [p.nomeCliente.trim(), telefone(p.whatsappCliente), p.observacao?.trim()]
+    return [String(i + 1), destino, notas.filter(Boolean).join('\n')]
+  })
+  autoTable(pdf, {
+    head: [['#', 'Endereço (Address)', 'Observações / Cliente (Notes)']],
+    body,
+    theme: 'grid',
+    styles: { textColor: 0, lineColor: 80, lineWidth: 0.2, cellPadding: 2, fontSize: 11 },
+    headStyles: { fillColor: 255, textColor: 0 },
+    columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 94 } },
+    rowPageBreak: 'avoid',
+  })
+  return pdf
+}
+
 export function montarEtiquetas(pedidos: Pedido[], somentePagos: boolean) {
   return filtrarEntregas(pedidos, somentePagos).map(p => ({
     codigo: 'BR' + Array.from(crypto.getRandomValues(new Uint8Array(14)), n => n % 10).join(''),

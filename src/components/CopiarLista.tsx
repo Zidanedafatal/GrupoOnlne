@@ -2,7 +2,13 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, Printer, Copy, MessageCircle } from 'lucide-react'
 
-export function CopiarLista({ texto, tipo }: { texto: string; tipo?: 'separacao' | 'enderecos' }) {
+type Props = { texto: string } & (
+  | { tipo?: 'separacao' }
+  | { tipo: 'enderecos'; gerarRotas: () => void; ocupado: boolean }
+)
+
+export function CopiarLista(props: Props) {
+  const { texto, tipo } = props
   const enderecos = tipo === 'enderecos'
   const titulo = enderecos ? 'Lista de endereços' : 'Lista de separação'
   const [estado, definir] = useState<'inicial' | 'copiado' | 'manual'>('inicial')
@@ -50,7 +56,11 @@ export function CopiarLista({ texto, tipo }: { texto: string; tipo?: 'separacao'
       {tipo && <>
         <a className="alternativa" target="_blank" rel="noopener noreferrer"
           href={'https://wa.me/?text=' + encodeURIComponent(texto)}><MessageCircle size={17}/>WhatsApp</a>
-        <button onClick={baixar}><Download size={17}/>Baixar TXT</button>
+        {props.tipo === 'enderecos'
+          ? <button className="min-w-0 text-balance" disabled={props.ocupado} onClick={props.gerarRotas}>
+              <Download className="shrink-0" size={17}/>{props.ocupado ? 'Gerando…' : 'Gerar PDF de rotas'}
+            </button>
+          : <button onClick={baixar}><Download size={17}/>Baixar TXT</button>}
         <button onClick={() => window.print()}><Printer size={17}/>Imprimir</button>
       </>}
     </div>

@@ -2,7 +2,7 @@ import { MapPin, X } from 'lucide-react'
 import { CopiarLista } from './CopiarLista'
 import { useEffect, useRef, useState } from 'react'
 import type { Pedido } from '../types'
-import { filtrarEntregas, gerarPdf, montarEtiquetas, textoListaEnderecos } from '../utils/etiquetas'
+import { filtrarEntregas, gerarPdf, gerarPdfRotas, montarEtiquetas, textoListaEnderecos } from '../utils/etiquetas'
 
 interface Props {
   pedidos: Pedido[]
@@ -29,6 +29,20 @@ export function Etiquetas({ pedidos, enderecos, mostrar }: Props) {
     <option value="pagos">Somente pagos ({pagosAtivos})</option>
   </select>
 
+  async function baixarRotas() {
+    bloquear(true)
+    avisar('')
+    try {
+      const data = new Date().toLocaleDateString('sv-SE')
+      const pdf = await gerarPdfRotas(pedidos, pagos)
+      pdf.save(`manifesto_rotas_${data}.pdf`)
+    } catch {
+      avisar('Falha ao gerar o PDF de rotas. Tente novamente.')
+    } finally {
+      bloquear(false)
+    }
+  }
+
   async function baixar() {
     bloquear(true)
     avisar('')
@@ -53,7 +67,7 @@ export function Etiquetas({ pedidos, enderecos, mostrar }: Props) {
       <button className="acao w-full sm:w-auto" disabled={ocupado || !ativos} onClick={() => mostrar(true)}>
         <MapPin size={18}/>Gerar lista de endereços
       </button>
-      {erro && <p role="alert">{erro}</p>}
+      {!enderecos && erro && <p role="alert">{erro}</p>}
     </div>
     <dialog ref={dialog} aria-labelledby="titulo-enderecos" onCancel={() => mostrar(false)}>
       {enderecos && <div className="grid min-w-0 gap-3">
@@ -62,8 +76,9 @@ export function Etiquetas({ pedidos, enderecos, mostrar }: Props) {
           <button aria-label="Fechar lista de endereços" onClick={() => mostrar(false)}><X size={20}/></button>
         </div>
         {filtro}
-        {texto ? <CopiarLista key={texto} texto={texto} tipo="enderecos"/>
+        {texto ? <CopiarLista key={texto} texto={texto} tipo="enderecos" gerarRotas={baixarRotas} ocupado={ocupado}/>
           : <p role="status">Nenhum pedido neste filtro.</p>}
+        {erro && <p role="alert">{erro}</p>}
       </div>}
     </dialog>
   </>
