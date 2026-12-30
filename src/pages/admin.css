@@ -1,0 +1,56 @@
+.gestor { max-width: 1040px; margin: auto; padding: 0 16px 72px; overflow-wrap: anywhere }
+.gestor :is(button,select,textarea,.indicador) { border-radius: 12px; border: 1px solid #d9e4de; background: white }
+.gestor button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .85rem; padding: 9px 12px; min-height: 42px; font-weight: 600 }
+.gestor :is(button[aria-pressed=true],.acao) { background: #076344; color: white }
+.gestor nav,.filtros { display: flex; gap: 6px; margin: 20px 0 }
+.gestor nav button { flex: 1; padding: 10px 6px }
+.filtros { flex-wrap: wrap }
+.filtros button { border-radius: 24px; font-size: .8rem }
+.indicador { display: grid; align-content: space-between; gap: 10px; padding: 16px }
+.indicador strong { color: #076344; font-size: clamp(1.25rem,3vw,1.8rem) }
+.gestor .perigo { color: #a0271d }
+.gestor .acoes-pagamento button { padding-inline: 5px; min-width: 0; min-height: 44px }
+.gestor .acoes-pagamento .adiar { color: #593293; border-color: #bca4e5; background: #f6f1ff }
+.gestor .selo.PAGAR_DEPOIS { color: #fff; background: #683dad }
+.gestor .selo.pendente { color: #244777; background: #e5efff }
+.gestor article.adiado { border-left: 4px solid #683dad }
+.AGUARDANDO_CONFIRMACAO { background: #fff1cb; color: #75420a }
+.CANCELADO { background: #f7e7e6; color: #962e26 }
+.AGUARDANDO_PIX { background: #e5efff; color: #244777 }
+.campos { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),1fr)); gap: 14px }
+.campos h2 { grid-column: 1/-1 }
+.campos :is(select,textarea) { display: block; padding: 12px; margin-top: 6px; font-size: 16px; width: 100%; font-weight: 400 }
+.aviso { position: sticky; top: 8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 12px; box-shadow: 0 4px 20px #18262019 }
+.aviso[role=status] { background: #cff8de; border-radius: 14px }
+@media(min-width:760px) { .gestor .campos { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+.rodada h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px }
+.rodada h3 svg { color: var(--green) }
+.resumo-rodada { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 16px; background: #094c3c; border-radius: 16px; color: white }
+.resumo-rodada dt { font-size: .8rem; color: #dbf2e9 }
+.resumo-rodada dd { font-size: 1.2rem; font-weight: 700 }
+.marcacao { display: flex; align-items: center; gap: 10px; padding: 13px 0; cursor: pointer; min-height: 54px; font-size: .95rem; font-weight: 450 }
+.marcacao + .marcacao { border-top: 1px solid #e1e9e5 }
+.marcacao input { appearance: auto; width: 24px; height: 24px; margin: 0; padding: 0; flex: none; accent-color: var(--green); cursor: pointer }
+.marcacao:has(:checked) .conteudo { text-decoration: line-through; color: #566a62 }
+.marcacao .selo { margin-top: 6px }
+.rodada textarea[hidden] { display: none }
+.editor label small { display: block; font-weight: 400; margin-top: 5px }
+.editor select:disabled { background: #f2f5f3; color: #52625d; opacity: 1 }
+.editor details { min-width: 0 }
+.imprimir-lista { display: none }
+@media print {
+  body:has(> .imprimir-lista) > :not(.imprimir-lista) { display: none }
+  .imprimir-lista { display: block; color: black; font: 13pt/1.4 sans-serif }
+  body:has(> .imprimir-lista) { overflow: visible }
+  body:has(> .imprimir-lista) dialog[open],
+  body:has(> .imprimir-enderecos) .imprimir-separacao { display: none }
+  .imprimir-lista p { white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; margin-bottom: 1.4em }
+  .imprimir-lista p::first-line { font-weight: bold }
+}
+.gestor button.arquivar { background: #a6321d; color: white; border-color: transparent }
+.gestor dialog.encerrar { margin: auto; width: min(430px, 92vw); max-height: 90dvh; border-radius: 18px; padding: 20px; overflow: auto }
+.gestor dialog.encerrar::backdrop { background: #10271db3 }
+.campos :is(label,fieldset) { min-width: 0 }
+@media (max-width: 600px) {
+  .gestor nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
