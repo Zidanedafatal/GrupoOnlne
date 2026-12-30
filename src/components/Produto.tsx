@@ -5,8 +5,17 @@ import type { ItemBarca, QuantidadesReservadas } from '../types'
 import { calcularProgressoComCarrinho, formatarQuantidade, saldoDisponivel } from '../utils/barcaCalculations'
 import { dinheiro } from '../utils/cliente'
 
-const icones: Record<string, string> = {
-  leite: '🥛', mussarela: '🧀', presunto: '🥓', peru: '🍗',
+const grafemas = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
+const emojiInicial = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u
+
+function identificarProduto(nome: string) {
+  const texto = nome.trim()
+  const primeiro = grafemas.segment(texto).containing(0)?.segment ?? ''
+  if (emojiInicial.test(primeiro)) {
+    return { emoji: primeiro, titulo: texto.slice(primeiro.length).trimStart() }
+  }
+  const letras = texto.normalize('NFC').match(/[\p{L}\p{N}]/gu)
+  return { monograma: letras?.slice(0, 2).join('').toLocaleUpperCase('pt-BR') ?? primeiro, titulo: texto }
 }
 
 interface Props {
@@ -24,6 +33,7 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
     baseSemMeuPedido, totalProjetado, faltando, percentualBase, percentualProjetado,
     atingiuMeta, metaJaAtingidaAntes,
   } = calcularProgressoComCarrinho(reserva.quantidadeNaLista, item.quantidadeMeta, quantidade, propria)
+  const { emoji, monograma, titulo } = identificarProduto(item.nome)
   const promo = ofertaAtiva(item)
   const [digitado, digitar] = useState<string>()
   const [erro, avisar] = useState('')
@@ -38,9 +48,9 @@ export function Produto({ item, reserva, limpa, quantidade, propria = 0, fechada
   const falta = (faltando === 1 ? 'falta ' : 'faltam ') + fmt(faltando)
   return <article className={'produto ' + (quantidade ? 'selecionado' : '')}>
     <div className="flex items-center gap-3">
-      <span aria-hidden className="foto">{icones[item.id] ?? '🛒'}</span>
-      <div className="flex-1">
-        <h3>{item.nome}</h3>
+      <span aria-hidden className={emoji ? 'foto' : 'foto monograma'}>{emoji ?? monograma}</span>
+      <div className="min-w-0 flex-1">
+        <h3 className={titulo ? 'wrap-anywhere' : 'sr-only'}>{titulo || item.nome}</h3>
         {!item.sobEncomenda && atingiuMeta && <span className="selo"><BadgeCheck size={15} className="shrink-0"/>
           {metaJaAtingidaAntes ? 'Meta da lista atingida!' : 'Meta batida com o seu pedido!'}
         </span>}

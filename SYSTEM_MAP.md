@@ -25,10 +25,14 @@ Aplique [migration_barcas_paralelas_e_meta.sql](supabase/migration_barcas_parale
 
 `supabaseStorage.ts` chama as RPCs. Na demonstração local, `storageService.ts` mantém a chave anterior e armazena barcas adicionais no sufixo `-paralelas` por ambiente. Os dados locais servem apenas para demonstração.
 
+Na vitrine, `Produto.tsx` mostra o emoji inicial do nome ou um monograma de até duas letras. `src/index.css` mantém o espaço de 60 × 60 px e destaca os produtos selecionados com borda verde e ✓.
+
 ## Verificação
 
 `tests/ambiente.test.mjs` aplica as migrações em PGlite e verifica pedidos paralelos, acesso entre ambientes, liberação e saldo físico. `tests/barca.test.mjs` cobre seleção local, reserva acima da meta, cobrança e fluxo normal. Execute `npm run lint`, `npx tsc --noEmit`, `npm test` e `npm run build`.
 
 ## Histórico de Alterações
+
+- 2026-12-30 — Substituído o carrinho genérico dos cards por emoji ou monograma com indicação de seleção.
 
 - 2026-12-30 — Incluídas barcas paralelas, encomendas coletivas, itens manuais, links por barca, liberação de Pix e cobrança pelo WhatsApp. Atualizados os testes e o mapa do produto.

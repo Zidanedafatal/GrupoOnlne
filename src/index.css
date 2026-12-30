@@ -38,9 +38,19 @@ h1 { font-size: clamp(1.65rem,4vw,2.4rem); margin: 14px 0 8px; text-wrap: balanc
 .produto,dialog,footer { background: white; box-shadow: 0 3px 12px #21392306 }
 .produto { border-radius: 20px; border: 1px solid #dfe6df; padding: 18px }
 .selecionado { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) }
-.foto { display: grid; place-items: center; background: #edf6ff; width: 60px; height: 60px; font-size: 2rem; border-radius: 16px; flex: none }
-.produto:nth-child(2n) .foto { background: #fff5cf }
-.produto:nth-child(3n) .foto { background: #fff0e3 }
+.foto {
+  position: relative; display: grid; place-items: center; flex: none;
+  width: 60px; height: 60px; border-radius: 16px;
+  background: #eaf7ef; color: var(--green); font-size: 2rem; line-height: 1;
+}
+.foto.monograma { font-size: 1.25rem; font-weight: 700; letter-spacing: -.03em }
+.selecionado .foto { box-shadow: inset 0 0 0 1.5px #75c6a3 }
+.selecionado .foto::after {
+  content: '✓'; position: absolute; right: -3px; bottom: -3px;
+  display: grid; place-items: center; width: 20px; height: 20px;
+  background: var(--green); color: white; border: 2px solid white;
+  border-radius: 50%; font-size: 12px; font-weight: 700;
+}
 .selo,.box { background: #e6f7ed; color: #066443 }
 .selo { margin-top: 5px }
 .contador { border: 1px solid #d8e5dd; border-radius: 15px; text-align: center; background: #f7faf7 }
