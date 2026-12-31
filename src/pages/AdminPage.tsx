@@ -1,3 +1,6 @@
+import { Financeiro, Lucro } from '../components/Financeiro'
+import { useResultados } from '../components/useResultados'
+import { apurar } from '../utils/financeiro'
 import { Pendencias } from '../components/Pendencias'
 import type { Pendencia, StatusPagamento } from '../utils/pendencias'
 import { definirPagamento, listarPendencias } from '../services/storageService'
@@ -200,11 +203,11 @@ export function AdminPage() {
     </div>
     <LinksLoja ambiente={conta.ambiente}/>
     {barca && <Barcas key={'seletor-' + barca.id} b={barca} painel={{ambiente:conta.ambiente, aba:aba<3?aba:0,
-      criar: () => mudar(7), atualizar}}/>}
+      criar: () => mudar(8), atualizar}}/>}
     {barca && aba < 4 && <Compartilhar barca={barca} ambiente={conta.ambiente}/>}
     {barca && aba < 3 && <Etiquetas key={'entregas-' + barca.id} pedidos={barca.pedidos} enderecos={enderecos} mostrar={mostrarEnderecos}/>}
     {barca && aba < 3 && <Ciclo key={barca.id} barca={barca} atualizar={atualizar}/>}
-    <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências'] : ['Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
+    <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências', 'Financeiro'] : ['Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
       onClick={() => { mudar(i); if (i === 6) void fila() }}>{nome}
       {i === 6 && pendencias && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{pendencias.length}</span>}</button>)}</nav>
     {erro && <p role="alert">{erro}</p>}
@@ -215,7 +218,7 @@ export function AdminPage() {
     {aba === 5 && (ceo ? <EstoqueMargem revisao={String(revisao)}/> : <SolicitarEntrada revisao={String(revisao)}/>)}
     {aba === 4 && (config ? <Configuracoes email={conta.email} sair={sair} atualizar={definirConfig}/> :
       config === undefined && <p role="status">Carregando configurações…</p>)}
-    {(aba === 7 || aba === 3 || (aba < 3 && barca === null && config !== undefined)) && <Historico revisao={revisao} recarregarFila={fila} ceo={ceo} key={String(aba === 3) + barca?.id} criar={aba !== 3}
+    {(aba === 8 || (ceo && aba === 7) || aba === 3 || (aba < 3 && barca === null && config !== undefined)) && <Historico financeiro={aba === 7} revisao={revisao} recarregarFila={fila} ceo={ceo} key={String(aba) + barca?.id} criar={aba !== 3 && aba !== 7}
       atualizar={b => { if (b) location.assign(caminhoBarca(b.id,1)) }}/>}
     {barca && aba === 0 && <Conferencia barca={barca} atualizar={atualizar}/>}
     {barca && aba === 1 && <ConfigurarBarca revisao={revisao} ceo={ceo} barca={barca} atualizar={atualizar}/>}
@@ -411,8 +414,9 @@ function data(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', { timeZone: fusoPedidos })
 }
 
-function Historico({ criar, atualizar, ceo, recarregarFila, revisao }: { revisao: number, recarregarFila: () => Promise<void>, ceo: boolean, criar: boolean, atualizar: (b: Barca) => void }) {
+function Historico({ financeiro, criar, atualizar, ceo, recarregarFila, revisao }: { financeiro: boolean, revisao: number, recarregarFila: () => Promise<void>, ceo: boolean, criar: boolean, atualizar: (b: Barca) => void }) {
   const [lista, definir] = useState<ResumoBarcaEncerrada[]>()
+  const resultados = useResultados(ceo && !criar && !financeiro ? lista : undefined)
   const [detalhe, abrir] = useState<Barca>()
   const [erro, avisar] = useState('')
   const [ocupado, bloquear] = useState(false)
@@ -435,13 +439,15 @@ function Historico({ criar, atualizar, ceo, recarregarFila, revisao }: { revisao
   }
 
   if (!lista) return <p role="status">{erro || 'Consultando histórico…'}</p>
+  if (financeiro) return <Financeiro lista={lista}/>
   if (criar) return <DadosBarca revisao={revisao} permitirCopia={ceo} anterior={lista[0]} atualizar={atualizar}/>
   if (detalhe) return <section className="grid gap-4">
     <button className="justify-self-start" onClick={() => abrir(undefined)}>Voltar ao Histórico</button>
     <h2>{detalhe.titulo}</h2>
+    {ceo && <Lucro valor={resultados.custos && apurar(detalhe, resultados.custos)} falha={resultados.falha}/>}
     <p className="rounded-xl bg-slate-100 p-3">Barca encerrada em {data(detalhe.encerradaEm ?? detalhe.updatedAt)} · Pagamentos podem ser atualizados</p>
     <h2>Resumo e pedidos</h2>
-    <Conferencia barca={detalhe} atualizar={b => { if (b) abrir(b); void recarregarFila() }}/>
+    <Conferencia barca={detalhe} atualizar={b => { if (b) { abrir(b); resultados.atualizar(b) } void recarregarFila() }}/>
     <ListaCompras barca={detalhe} atualizar={() => {}}/>
   </section>
 
@@ -454,6 +460,7 @@ function Historico({ criar, atualizar, ceo, recarregarFila, revisao }: { revisao
       <p>{b.totalPagos} de {b.totalPedidos} pedidos pagos · {b.totalProdutos} produtos</p>
       <strong className="verde text-xl">{dinheiro(b.valorTotalPago)} pagos</strong>
       <small>Total da lista {dinheiro(b.valorTotalLista)}</small>
+      {ceo && <Lucro valor={resultados.dados[b.id]} falha={resultados.falha}/>}
       <button disabled={ocupado} onClick={() => consultar(b.id)}>Ver detalhes</button>
     </article>)}
   </section>

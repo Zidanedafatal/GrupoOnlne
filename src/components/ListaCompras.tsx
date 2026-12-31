@@ -3,13 +3,14 @@ import { Observacao } from './Observacao'
 import { localizador } from '../utils/localizador'
 import { useState } from 'react'
 import { CopiarLista } from './CopiarLista'
-import { MapPin, ClipboardList, MessageCircle, ShoppingBag, ShoppingCart } from 'lucide-react'
+import { ChevronDown, MapPin, ClipboardList, MessageCircle, ShoppingBag, ShoppingCart } from 'lucide-react'
 import type { AcaoChecklist, Barca } from '../types'
 import { atualizarChecklist } from '../services/storageService'
 import { formatarQuantidade, resumirRodada, textoListaCompras, textoListaSeparacao } from '../utils/barcaCalculations'
 import { dinheiro } from '../utils/cliente'
 
 export function ListaCompras({ barca, atualizar, abrirEnderecos }: { barca: Barca, atualizar: (b: Barca) => void, abrirEnderecos?: () => void }) {
+  const [aberto, alternar] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   const arquivo = barca.status === 'ENCERRADA'
   const [incluir, filtrar] = useState<boolean | 'todos'>(false)
   const [incluirTotal, incluirValores] = useState(false)
@@ -46,7 +47,13 @@ export function ListaCompras({ barca, atualizar, abrirEnderecos }: { barca: Barc
     {!pedidos.length ? <p className="produto mt-5">Nenhum pedido neste filtro.</p> :
       <div className="grid gap-6 mt-6 items-start lg:grid-cols-2">
         <section className="min-w-0">
-          <h3><ShoppingCart/>O que comprar hoje</h3>
+          <h3><button className="w-full" aria-expanded={aberto} onClick={() => alternar(!aberto)}>
+            <span className={(aberto ? 'flex' : 'hidden md:flex') + ' items-center gap-2'}><ShoppingCart/>O que comprar hoje</span>
+            {!aberto && <span className="sr-only md:hidden">O que comprar hoje</span>}
+            <span className={aberto ? 'hidden md:inline ml-auto' : 'md:ml-auto'}>{produtos.length} {produtos.length === 1 ? 'produto' : 'produtos'} · {dinheiro(rodada.total)}</span>
+            <ChevronDown className={aberto ? 'rotate-180' : ''}/>
+          </button></h3>
+          <div hidden={!aberto}>
           <small aria-live="polite">{comprados} de {produtos.length} {produtos.length === 1 ? 'produto' : 'produtos'} no carrinho</small>
           <progress aria-label="Compras" max={produtos.length} value={comprados}/>
           <div className="produto my-4">
@@ -64,6 +71,7 @@ export function ListaCompras({ barca, atualizar, abrirEnderecos }: { barca: Barc
             </label>)}
           </div>
           <CopiarLista key={texto} texto={texto}/>
+          </div>
         </section>
         <section className="min-w-0">
           <h3><ShoppingBag/>Separação por cliente</h3>
