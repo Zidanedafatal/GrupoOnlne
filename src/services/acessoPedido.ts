@@ -58,6 +58,10 @@ export function tokenLocal(id: string) {
   return ler(prefixo + 'local:' + id)
 }
 
+export function revogarTokenLocal(id: string) {
+  salvar(prefixo + 'local:' + id, crypto.randomUUID())
+}
+
 export function registrarLocal(barcaId: string, id: string) {
   const token = crypto.randomUUID()
   salvar(prefixo + 'local:' + id, token)

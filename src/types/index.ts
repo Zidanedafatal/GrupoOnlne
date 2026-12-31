@@ -53,6 +53,7 @@ export interface ItemPedido {
 }
 
 export interface NovoPedido {
+  perfil?: { nome: string, whatsapp: string }
   endereco?: string
   observacao?: string
   barcaId: string
@@ -67,6 +68,7 @@ export interface NovoPedidoAdmin extends NovoPedido {
 }
 
 export interface EdicaoPedido {
+  perfil?: NovoPedido['perfil']
   endereco?: string
   observacao?: string
   nomeCliente?: string

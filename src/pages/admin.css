@@ -49,6 +49,8 @@
   .imprimir-lista p::first-line { font-weight: bold }
 }
 .gestor button.arquivar { background: #a6321d; color: white; border-color: transparent }
+.gestor button.abrir-cliente { border: 0; padding: 0; justify-content: space-between; text-align: left }
+.gestor button.abrir-cliente::after { content: ''; position: absolute; inset: 0; border-radius: 20px }
 .gestor dialog.encerrar { margin: auto; width: min(430px, 92vw); max-height: 90dvh; border-radius: 18px; padding: 20px; overflow: auto }
 .gestor dialog.encerrar::backdrop { background: #10271db3 }
 .campos :is(label,fieldset) { min-width: 0 }

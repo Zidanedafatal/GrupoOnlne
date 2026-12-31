@@ -23,7 +23,7 @@ import type { Barca, Pedido, TextosPublicos } from '../types'
 import { calcularQuantidadesReservadas, fechamentoPedido, formatarQuantidade, resumirCarrinho } from '../utils/barcaCalculations'
 import { dinheiro } from '../utils/cliente'
 
-export function ClientePage({ cliente }: { cliente: Cliente }) {
+export function ClientePage({ cliente, atualizarPerfil }: { cliente: Cliente, atualizarPerfil: (cliente: Cliente) => void }) {
   const [barca, setBarca] = useState<Barca | null>()
   const [textos, definirTextos] = useState<TextosPublicos>(padrao.textos)
   const rodada = useRef<string | undefined>(undefined)
@@ -181,6 +181,8 @@ export function ClientePage({ cliente }: { cliente: Cliente }) {
     guardar(novo)
     informar('')
     if (novo.status === 'AGUARDANDO_PIX') {
+      atualizarPerfil({ ...cliente, nome: novo.nomeCliente, whatsapp: novo.whatsappCliente,
+        enderecoPadrao: novo.endereco ?? cliente.enderecoPadrao })
       descartar()
       abrir(verPix)
       window.scrollTo(0, 0)

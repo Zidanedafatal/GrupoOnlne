@@ -1,3 +1,4 @@
+import { resumoCliente } from '../src/utils/historicoCliente.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { normalizarWhatsApp, interpretarAcesso } from '../src/services/clientes.ts'
@@ -21,4 +22,17 @@ test('login separa falha de serviço, credenciais, espera e sessão expirada', t
   assert.throws(() => interpretarAcesso('entrar', null), /Falha técnica/)
   assert.throws(() => interpretarAcesso('entrar', { status: 'aprovado' }), /Falha técnica/)
   assert.equal(log.mock.callCount(), 2)
+})
+
+test('histórico soma só pagamentos e conta cada produto uma vez por compra', () => {
+  const itens = [{ nome: 'Café' }, { nome: 'CAFE' }, { nome: 'Leite' }]
+  const r = resumoCliente([
+    { status: 'PAGO', total: 15.65, itens },
+    { status: 'PAGO', total: 4.35, itens: [{ nome: 'Café' }] },
+    { status: 'CANCELADO', total: 10, itens },
+    { status: 'AGUARDANDO_PIX', total: 40, itens },
+  ])
+  assert.deepEqual(r, { total: 20, pagos: 2, ticket: 10,
+    ranking: [{ nome: 'Café', frequencia: 2 }, { nome: 'Leite', frequencia: 1 }] })
+  assert.equal(resumoCliente([]).ticket, 0)
 })

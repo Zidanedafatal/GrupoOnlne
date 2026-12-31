@@ -1,4 +1,4 @@
-import { atualizarEnderecoLocal, clienteLocal } from './clientes.ts'
+import { prepararPerfilLocal, clienteLocal } from './clientes.ts'
 import { normalizarNome, type ProdutoEstoque } from '../utils/entradas.ts'
 import type { Pendencia, StatusPagamento } from '../utils/pendencias.ts'
 import { precosPedido } from '../utils/estoqueMargem.ts'
@@ -14,7 +14,8 @@ import type { ItemBarca, NovaBarcaInput, ResumoBarcaEncerrada, AcaoChecklist, Ba
 import { exigirAdmin, getSession } from './authService.ts'
 import { validarDivisao, conferirEstoque, calcularTotalComEntrega, fechamentoPedido, mesmosItens, normalizarEntrega, resumirRodada, calcularQuantidadesReservadas, saldoDisponivel, calcularValorPedido } from '../utils/barcaCalculations.ts'
 
-const STORAGE_KEY = 'barca-saas-frios-v3'
+import { barcasLocais, historico, outras, paralelas, gravarAtiva, STORAGE_KEY, HISTORICO, PARALELAS } from './barcasLocais.ts'
+export { barcasLocais, historico }
 
 function validarQuantidade(valor: number) {
   if (!Number.isFinite(valor) || valor <= 0) {
@@ -54,30 +55,6 @@ function validarBarca(barca: Barca) {
         throw new Error('Referência inválida em pedido. Desative produtos já pedidos.')
       }
     }
-  }
-}
-
-const PARALELAS = STORAGE_KEY + '-paralelas'
-function paralelas(): Barca[] {
-  return JSON.parse(lerLocal(PARALELAS) ?? '[]')
-}
-function outras(id: string) {
-  let principal: Barca | null
-  try { principal = JSON.parse(lerLocal(STORAGE_KEY) ?? 'null') }
-  catch (cause) { throw new Error('Dados locais inválidos. O conteúdo original foi preservado.', { cause }) }
-  return [...(principal ? [principal] : []), ...paralelas()].filter(b => b.id !== id)
-}
-
-function gravarAtiva(barca: Barca) {
-  const principal = JSON.parse(lerLocal(STORAGE_KEY) ?? 'null')
-  const atual = { ...barca, gramasLivres: true }
-  delete atual.barcasAbertas
-  delete atual.barcasFechadas
-  delete atual.totalReservado
-  if (!principal || principal.id === barca.id) {
-    window.localStorage.setItem(chaveAmbiente(STORAGE_KEY), JSON.stringify(atual))
-  } else {
-    window.localStorage.setItem(chaveAmbiente(PARALELAS), JSON.stringify([...paralelas().filter(b => b.id !== barca.id), atual]))
   }
 }
 
@@ -347,8 +324,9 @@ export async function createPedido(entrada: NovoPedido, versao?: string): Promis
   const barca = readStoredBarca()
   const pedido = montarPedido(barca, entrada, versao)
   pedido.clienteId = clienteLocal()?.id
+  const salvarPerfil = prepararPerfilLocal(entrada)
   writeBarca({ ...barca, pedidos: [...barca.pedidos, pedido], updatedAt: pedido.updatedAt })
-  atualizarEnderecoLocal(entrada.endereco)
+  salvarPerfil?.()
   registrarLocal(barca.id, pedido.id)
   return pedido
 }
@@ -450,8 +428,9 @@ export async function editarPedido(id: string, entrada: EdicaoPedido, token: str
     barca.checklist.embalados = barca.checklist.embalados.filter(x => !atual.itens.some(l => l.id === x))
   }
   barca.pedidos = barca.pedidos.map(p => p.id === id ? novo : p)
+  const salvarPerfil = prepararPerfilLocal(entrada)
   writeBarca({ ...barca, updatedAt: novo.updatedAt })
-  atualizarEnderecoLocal(entrada.endereco)
+  salvarPerfil?.()
   return novo
 }
 
@@ -574,16 +553,6 @@ export async function resetDadosTeste(): Promise<Barca> {
   if (isSupabaseConfigured || !import.meta.env?.DEV) throw new Error('Reset disponível somente em desenvolvimento.')
   if (historico().length) throw new Error('A barca de demonstração já foi arquivada.')
   return writeBarca(demonstracao())
-}
-
-const HISTORICO = STORAGE_KEY + '-historico'
-export function historico(): Barca[] {
-  return JSON.parse(lerLocal(HISTORICO) ?? '[]')
-}
-
-export function barcasLocais() {
-  const arquivos = historico()
-  return [...outras(''), ...arquivos]
 }
 
 function pedidoLocal(id: string) {

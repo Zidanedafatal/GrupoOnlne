@@ -1,12 +1,14 @@
+import { barcasLocais, desvincularClienteLocal } from './barcasLocais.ts'
 import { ambienteLoja, chaveAmbiente } from './ambiente.ts'
 import { exigirAdmin } from './authService.ts'
 import { supabase } from './supabaseClient.ts'
 import { doBanco } from './supabaseMapping.ts'
+import type { NovoPedido, StatusPedido, UnidadeMedida } from '../types/index.ts'
 
 export type StatusCliente = 'pendente' | 'aprovado' | 'bloqueado'
 export type Cliente = { id: string, nome: string, whatsapp: string, status: StatusCliente, enderecoPadrao?: string }
 export type ContaCliente = Cliente & { sessao?: string }
-export type AcaoCliente = 'listar' | 'aprovado' | 'bloqueado' | 'resetar'
+export type AcaoCliente = 'listar' | 'aprovado' | 'bloqueado' | 'resetar' | 'apagar'
 export const chaveSessao = () => chaveAmbiente('cliente:' + (import.meta.env?.VITE_SUPABASE_URL ?? 'local'))
 export const sessaoCliente = () => localStorage.getItem(chaveSessao())
 
@@ -64,14 +66,19 @@ export function clienteLocal() {
   return token ? registros().find(c => c.sessao === token && c.status === 'aprovado') : undefined
 }
 
-export function atualizarEnderecoLocal(endereco?: string) {
-  if (typeof localStorage === 'undefined' || !endereco) return
+export function prepararPerfilLocal({ perfil, endereco }: Pick<NovoPedido, 'perfil' | 'endereco'>) {
+  if (typeof localStorage === 'undefined') return
   const lista = registros()
   const conta = lista.find(c => c.sessao && c.sessao === sessaoCliente() && c.status === 'aprovado')
-  if (conta && endereco && endereco !== conta.enderecoPadrao) {
-    conta.enderecoPadrao = endereco
-    salvar(lista)
+  if (!conta) return
+  if (perfil) {
+    const numero = normalizarWhatsApp(perfil.whatsapp)
+    if (lista.some(c => c.id !== conta.id && c.whatsapp === numero)) throw new Error('Este WhatsApp já está em uso.')
+    conta.nome = perfil.nome.trim()
+    conta.whatsapp = numero
   }
+  if (endereco?.trim()) conta.enderecoPadrao = endereco.trim()
+  return () => salvar(lista)
 }
 
 export async function acessar(acao: AcaoAcesso, sessao?: string,
@@ -114,7 +121,9 @@ export async function acessar(acao: AcaoAcesso, sessao?: string,
 export async function gerirClientes(acao: AcaoCliente = 'listar', cliente?: string, pin?: string): Promise<Cliente[]> {
   if (acao === 'resetar') pin = normalizarPin(pin)
   if (supabase) {
-    const { data, error } = await supabase.rpc('gerir_clientes', { acao, cliente, pin })
+    const { data, error } = acao === 'apagar'
+      ? await supabase.rpc('apagar_cliente', { cliente })
+      : await supabase.rpc('gerir_clientes', { acao, cliente, pin })
     if (error) falhaTecnica(acao, error)
     return doBanco(data)
   }
@@ -123,11 +132,40 @@ export async function gerirClientes(acao: AcaoCliente = 'listar', cliente?: stri
   if (acao !== 'listar') {
     const c = lista.find(c => c.id === cliente)
     if (!c) throw new Error('Cliente indisponível.')
-    if (acao === 'resetar' && pin && /^\d{4}$/.test(pin)) c.hash = await hashPin(pin)
+    if (acao === 'apagar') {
+      desvincularClienteLocal(c.id)
+      lista.splice(lista.indexOf(c), 1)
+    } else if (acao === 'resetar' && pin && /^\d{4}$/.test(pin)) c.hash = await hashPin(pin)
     else if (acao !== 'resetar') c.status = acao
     else throw new Error('Informe um PIN de 4 dígitos.')
     if (acao !== 'aprovado') delete c.sessao
     salvar(lista)
   }
   return lista.map(({ id, nome, whatsapp, status }) => ({ id, nome, whatsapp, status })).reverse()
+}
+
+export type CompraCliente = {
+  id: string, createdAt: string, status: StatusPedido, total: number,
+  itens: { nome: string, quantidade: number, unidade: UnidadeMedida }[]
+}
+export type HistoricoCliente = Pick<Cliente, 'nome' | 'whatsapp' | 'enderecoPadrao'> & { pedidos: CompraCliente[] }
+
+export async function historicoCliente(cliente: string): Promise<HistoricoCliente> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('historico_cliente', { cliente })
+    if (error) falhaTecnica('historico_cliente', error)
+    return doBanco(data)
+  }
+  await exigirAdmin()
+  const conta = registros().find(c => c.id === cliente)
+  if (!conta) throw new Error('Cliente indisponível.')
+  const pedidos = barcasLocais().flatMap(b => b.pedidos.filter(p => p.clienteId === cliente).map(p => ({
+    id: p.id, createdAt: p.createdAt, status: p.status, total: p.valorFinal ?? p.valorPix ?? 0,
+    itens: p.itens.flatMap(l => {
+      const item = b.itens.find(i => i.id === l.itemBarcaId)
+      return item ? [{ nome: item.nome, unidade: item.unidade, quantidade: l.quantidade }] : []
+    }),
+  }))).sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+  const { nome, whatsapp, enderecoPadrao } = conta
+  return { nome, whatsapp, enderecoPadrao, pedidos }
 }

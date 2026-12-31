@@ -80,7 +80,7 @@ export function AcessoCliente() {
       <span className="truncate">{conta.nome}</span>
       <button className="verde p-2 font-semibold" onClick={sair}>Sair</button>
     </div>
-    <ClientePage cliente={conta}/>
+    <ClientePage cliente={conta} atualizarPerfil={perfil => definir({ ...perfil, sessao: conta.sessao })}/>
   </>
 
   return <main className="mx-auto max-w-md px-4 py-12">

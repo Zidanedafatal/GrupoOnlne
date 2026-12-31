@@ -1,4 +1,4 @@
-import type { Cliente } from '../services/clientes'
+import { normalizarWhatsApp, type Cliente } from '../services/clientes'
 import { CampoEndereco, GrupoPagos } from './EntregaPedido'
 import { Pacotes } from './Pacotes'
 import { CampoObservacao } from './Observacao'
@@ -58,7 +58,6 @@ function Itens({ resumo, editor }: { resumo: Props['resumo'], editor?: Pick<Prop
 export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedido, edicao, atualizar, registrar, fechar }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const chave = useRef<HTMLInputElement>(null)
-  const fone = telefone(cliente.whatsapp)
   const [erro, setErro] = useState('')
   const [feedback, setFeedback] = useState('')
   const [ocupado, processar] = useState(false)
@@ -103,9 +102,9 @@ export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedid
         const verPix = !reserva && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pix'
         const dados = new FormData(event.currentTarget)
         const nome = String(dados.get('nome') ?? '').trim()
-        const digitos = fone.replace(/\D/g, '')
-        if (!nome || !/^[1-9]\d{9,10}$/.test(digitos)) {
-          setErro('Informe seu nome e o WhatsApp com DDD.')
+        const whatsapp = normalizarWhatsApp(String(dados.get('whatsapp') ?? ''))
+        if (!nome) {
+          setErro('Informe seu nome.')
           return
         }
         const endereco = String(dados.get('endereco') ?? '').trim()
@@ -113,10 +112,12 @@ export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedid
           setErro('Informe o endereço de entrega.')
           return
         }
+        if (whatsapp !== cliente.whatsapp && !confirm('Seu WhatsApp de acesso passará a ser ' + telefone(whatsapp) + '. Confirmar a alteração?')) return
         const entrada = {
           endereco,
+          perfil: nome !== cliente.nome || whatsapp !== cliente.whatsapp ? { nome, whatsapp } : undefined,
           observacao: String(dados.get('observacao') ?? '').trim(),
-          nomeCliente: nome, whatsappCliente: '55' + digitos, barcaId: barca.id,
+          nomeCliente: nome, whatsappCliente: whatsapp, barcaId: barca.id,
           itens: resumo.linhas.map(({ itemBarcaId, quantidade, divisaoSeparacao }) => ({ itemBarcaId, quantidade, divisaoSeparacao })),
         }
         const novo = edicao
@@ -163,10 +164,11 @@ export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedid
     <form className="grid gap-4" onSubmit={enviar}>
       {!pedido ? <>
         <Itens resumo={precos} editor={{barca, edicao, dividir}}/>
-        <label>Nome completo<input name="nome" value={cliente.nome} readOnly autoComplete="name" placeholder="Seu nome e sobrenome" required/></label>
-        <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" required
-          placeholder="(11) 99999-9999" value={fone} readOnly/></label>
+        <label>Nome completo<input name="nome" defaultValue={cliente.nome} maxLength={120} autoComplete="name" placeholder="Seu nome e sobrenome" required/></label>
+        <label>WhatsApp de acesso<input name="whatsapp" type="tel" inputMode="tel" autoComplete="tel-national" required
+          placeholder="(11) 99999-9999" defaultValue={telefone(cliente.whatsapp)}/></label>
         <CampoEndereco obrigatorio valor={edicao?.endereco ?? cliente.enderecoPadrao}/>
+        <small>Ao confirmar, os dados acima serão salvos para sua próxima compra.</small>
         <CampoObservacao valor={edicao?.observacao}/>
         {!reserva && aviso}
         {!reserva && <small>A estimativa inclui sua seleção. O preço acompanha a meta até o envio do Pix. Confira o total antes de pagar.</small>}
