@@ -47,7 +47,7 @@ export function Etiquetas({ pedidos, enderecos, mostrar }: Props) {
     bloquear(true)
     avisar('')
     try {
-      const resposta = await fetch('/referencia.entrega.jpg')
+      const resposta = await fetch('/referencia.entrega.png')
       if (!resposta.ok) throw new Error('Imagem da etiqueta indisponível.')
       const fundo = new Uint8Array(await resposta.arrayBuffer())
       const pdf = await gerarPdf(montarEtiquetas(pedidos, pagos), fundo)

@@ -49,39 +49,46 @@ function destinoEtiqueta(p: PedidoEtiqueta) {
     .split(/[,;\n]/).map(s => s.trim()).filter(Boolean)
   let indice = partes.findIndex(s => /^bairro\s*:?\s+/i.test(s))
   // Ordem sugerida pelo formulário: rua, número, bairro, cidade.
-  if (indice < 0 && !p.bairro?.trim() && partes.length >= 4 && /^\d+[a-z]?$/i.test(partes[1])
+  if (indice < 0 && !p.bairro?.trim() && partes.length >= 3 && /^\d+[a-z]?$/i.test(partes[1])
     && !/^[A-Z]{2}$/.test(partes[3]) && !/^(apto?|bloco|casa|cep)\b/i.test(partes[2])) indice = 2
   const bairro = p.bairro?.trim() || partes[indice]?.replace(/^bairro\s*:?\s+/i, '') || ''
   if (indice >= 0 && !p.bairro?.trim()) partes.splice(indice, 1)
-  return { endereco: partes.join(', '), bairro, cep }
+  const rua = /^\d+[a-z]?$/i.test(partes[1]) ? 2 : 1
+  const endereco = [partes.slice(0, rua).join(', '), partes.slice(rua).join(', ')].filter(Boolean).join('\n')
+  return { endereco, bairro, cep }
 }
 
 export function montarEtiquetas(pedidos: PedidoEtiqueta[], somentePagos: boolean) {
   return filtrarEntregas(pedidos, somentePagos).map(p => ({
-    codigo: 'BR' + Array.from(crypto.getRandomValues(new Uint8Array(14)), n => n % 10).join(''),
+    codigo: 'BR' + numeroAleatorio(),
     nome: p.nomeCliente,
-    telefone: p.whatsappCliente,
     ...destinoEtiqueta(p),
     soc: String(p.soc ?? '').trim() || numeroAleatorio(),
-    nf: String(p.nf ?? '').trim() || numeroAleatorio(),
-    pedido: p.codigoPedido?.trim() || String(p.numeroPedidoDia ?? p.numeroPedido ?? numeroAleatorio()),
+    nf: String(p.nf ?? '').trim() || Math.floor(10000 + Math.random() * 90000).toLocaleString('pt-BR'),
+    pedido: String(p.numeroPedidoDia ?? p.numeroPedido ?? (p.codigoPedido?.trim() || numeroAleatorio())),
   }))
 }
 
 export async function gerarPdf(etiquetas: ReturnType<typeof montarEtiquetas>, fundo: Uint8Array) {
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: [100, 150], compress: true })
-  // Coordenadas no modelo de 640 × 960 px.
-  const mm = (px: number) => px / 6.4
-  const pt = (px: number) => mm(px) * 72 / 25.4
-  function caixa(texto: string, x: number, y: number, largura: number, altura: number, tamanho: number) {
-    if (!texto) return
-    const limpo = texto.replace(/\s+/g, ' ').trim()
-    for (let fonte = tamanho; fonte >= 9; fonte--) {
-      pdf.setFontSize(pt(fonte))
-      const linhas: string[] = pdf.splitTextToSize(limpo, mm(largura))
-      if (linhas.length * fonte * 1.15 > altura || linhas.some(l => pdf.getTextWidth(l) > mm(largura))) continue
-      pdf.text(linhas, mm(x), mm(y + fonte))
+  // Coordenadas e linhas de base no PNG de 1365 × 2048, impresso em 100 × 150 mm.
+  const mm = (px: number) => px * 100 / 1365
+  function cobrir(x: number, y: number, largura: number, altura: number) {
+    pdf.rect(mm(x), mm(y), mm(largura), mm(altura), 'F')
+  }
+
+  function campo(texto: string, x: number, base: number, largura: number, tamanho: number, maxLinhas = 1) {
+    if (!texto.trim()) return
+    for (let fonte = tamanho; fonte >= 20; fonte--) {
+      pdf.setFontSize(mm(fonte) * 72 / 25.4)
+      const linhas: string[] = pdf.splitTextToSize(texto, mm(largura))
+      const passo = fonte * 1.02
+      if (linhas.length > maxLinhas || (linhas.length === 3 && fonte > 34) ||
+        linhas.some(l => pdf.getTextWidth(l) > mm(largura))) continue
+      // Uma terceira linha de endereço ocupa o espaço livre acima da primeira.
+      const inicio = linhas.length === 3 ? base - passo : base
+      pdf.text(linhas, mm(x), mm(inicio), { lineHeightFactor: 1.02 })
       return
     }
     throw new Error('Texto muito longo para a etiqueta. Revise o pedido antes de imprimir.')
@@ -89,23 +96,31 @@ export async function gerarPdf(etiquetas: ReturnType<typeof montarEtiquetas>, fu
 
   for (const [i, e] of etiquetas.entries()) {
     if (i) pdf.addPage([100, 150])
-    pdf.addImage(fundo, 'JPEG', 0, 0, 100, 150, 'modelo')
-    pdf.setFillColor(255,255,255)
-    pdf.rect(mm(220),mm(236),mm(395),mm(58),'F')
-    // Cobrir cidade e CEP de exemplo, inclusive quando o cliente omitiu o CEP.
-    pdf.rect(mm(19),mm(538),mm(602),mm(77),'F')
-    pdf.rect(mm(265),mm(641),mm(352),mm(52),'F')
-    pdf.setFont('helvetica','bold')
-    caixa(e.codigo,230,236,375,55,35)
-    caixa(e.nome,90,359,520,42,25)
-    pdf.setFont('helvetica','normal')
-    caixa(e.telefone,90,402,520,30,22)
-    caixa(e.endereco,90,474,520,57,23)
-    caixa('Bairro: ' + e.bairro,30,546,370,62,21)
-    caixa('CEP: ' + e.cep,406,546,204,62,21)
-    caixa('SOC: ' + e.soc,285,662,320,64,26)
-    caixa('NF: ' + e.nf,285,741,320,64,26)
-    caixa(e.pedido,462,875,152,31,21)
+    pdf.addImage(fundo, 'PNG', 0, 0, 100, 150, 'modelo')
+    // Manter os rótulos originais e apagar os exemplos mesmo nos campos vazios.
+    pdf.setFillColor(255, 255, 255)
+    cobrir(314, 76, 1028, 184)
+    cobrir(452, 268, 880, 62)
+    cobrir(418, 340, 500, 58)
+    cobrir(467, 412, 480, 58)
+    cobrir(311, 1046, 1015, 90)
+    cobrir(410, 1515, 650, 70)
+    cobrir(30, 1900, 880, 72)
+    pdf.setFillColor(0, 0, 0)
+    cobrir(210, 887, 1040, 110)
+
+    pdf.setFont('helvetica', 'bold')
+    pdf.setTextColor(255, 255, 255)
+    campo('SOC-' + e.soc.replace(/^SOC-?/i, ''), 239, 969, 1060, 80)
+    pdf.setTextColor(0, 0, 0)
+    campo(e.nome, 321, 112, 1000, 42)
+    pdf.setFont('helvetica', 'normal')
+    campo(e.endereco, 321, 194, 1000, 38, 3)
+    campo(e.bairro, 460, 309, 860, 38)
+    campo(e.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2'), 425, 380, 485, 38)
+    campo(e.pedido, 474, 457, 470, 38)
+    campo(e.codigo, 437, 1566, 880, 54)
+    campo('NF: ' + e.nf + ' / Série 1', 35, 1947, 855, 36)
   }
   return pdf
 }
