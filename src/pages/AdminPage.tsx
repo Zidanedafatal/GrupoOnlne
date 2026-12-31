@@ -1,3 +1,5 @@
+import { Clientes } from '../components/Clientes'
+import { gerirClientes, type Cliente } from '../services/clientes'
 import { Financeiro, Lucro } from '../components/Financeiro'
 import { useResultados } from '../components/useResultados'
 import { apurar } from '../utils/financeiro'
@@ -78,6 +80,25 @@ export function AdminPage() {
     }
   }, [conta])
   const [revisao, atualizarRevisao] = useState(0)
+  const [clientes, definirClientes] = useState<Cliente[]>()
+  const [erroClientes, avisarClientes] = useState('')
+  useEffect(() => {
+    if (!conta) return
+    let ativo = true
+    function consultar() {
+      gerirClientes().then(lista => {
+        if (ativo) { definirClientes(lista); avisarClientes('') }
+      }).catch(e => { if (ativo) avisarClientes(e.message) })
+    }
+    consultar()
+    const timer = window.setInterval(consultar, 60000)
+    window.addEventListener('focus', consultar)
+    return () => {
+      ativo = false
+      clearInterval(timer)
+      window.removeEventListener('focus', consultar)
+    }
+  }, [conta])
   const [hora, registrar] = useState('')
   const versao = useRef(0)
   const carregar = useCallback(async () => {
@@ -160,6 +181,7 @@ export function AdminPage() {
     definirConta(null)
     definirConfig(undefined)
     atualizar(undefined)
+    definirClientes(undefined)
     mudar(0)
     avisar('')
   }
@@ -209,7 +231,13 @@ export function AdminPage() {
     {barca && aba < 3 && <Ciclo key={barca.id} barca={barca} atualizar={atualizar}/>}
     <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências', 'Financeiro'] : ['Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
       onClick={() => { mudar(i); if (i === 6) void fila() }}>{nome}
-      {i === 6 && pendencias && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{pendencias.length}</span>}</button>)}</nav>
+      {i === 6 && pendencias && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{pendencias.length}</span>}</button>)}
+      <button aria-pressed={aba === 9} onClick={() => mudar(9)}>Clientes
+        {clientes && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{clientes.filter(c => c.status === 'pendente').length}</span>}
+      </button>
+    </nav>
+    {aba === 9 && (erroClientes ? <p role="alert">{erroClientes}</p> : clientes
+      ? <Clientes lista={clientes} atualizar={definirClientes}/> : <p role="status">Carregando clientes…</p>)}
     {erro && <p role="alert">{erro}</p>}
     {config === null && <p role="alert">Configurações indisponíveis. Confira a conexão e a migration_configuracoes_sistema.sql e recarregue a página.</p>}
     {ceo && aba === 6 && (erroFila ? <p role="alert">{erroFila}</p> : pendencias

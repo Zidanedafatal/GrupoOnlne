@@ -1,3 +1,4 @@
+import { sessaoCliente } from './clientes.ts'
 import type { NovaBarcaInput, ResumoBarcaEncerrada, AcaoChecklist, Barca, EdicaoPedido, EdicaoPedidoAdmin, NovoPedido, NovoPedidoAdmin, Pedido, StatusPedido } from '../types'
 import { ambienteLoja, barcaSelecionada } from './ambiente.ts'
 import { painel, supabase } from './supabaseClient.ts'
@@ -7,7 +8,10 @@ import { acesso, lembrarPedido } from './acessoPedido.ts'
 
 async function rpc<T>(nome: string, args: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Supabase não configurado.')
-  const { data, error } = await supabase.rpc(nome, args)
+  const loja = ['ler_barca','criar_pedido','editar_pedido','cancelar_meu_pedido','alterar_status'].includes(nome)
+  const { data, error } = loja
+    ? await supabase.rpc('loja_cliente', { ...args, acao: nome, sessao: sessaoCliente() })
+    : await supabase.rpc(nome, args)
   if (error) throw new Error(error.message)
   if (data == null && nome !== 'ler_barca' && nome !== 'ler_barca_admin') throw new Error('Barca não encontrada.')
   return doBanco<T>(data)
@@ -73,8 +77,9 @@ export async function ajustarPendencia(id: string, valor: number, observacao: st
 
 export async function updatePedidoStatus(id: string, status: StatusPedido) {
   const cliente = status === 'AGUARDANDO_CONFIRMACAO'
+  if (!cliente) return rpc<Pedido>('status_pedido_admin', { p_id: id, destino: status })
   const pedido = await rpc<Pedido>('alterar_status', {
-    p_id: id, destino: status, p_ambiente: cliente ? ambienteLoja() : null, p_token: cliente ? acesso(barcaSelecionada()).token ?? null : null,
+    p_id: id, p_ambiente: ambienteLoja(), p_token: acesso(barcaSelecionada()).token ?? null,
   })
   return pedido
 }

@@ -1,3 +1,4 @@
+import type { Cliente } from '../services/clientes'
 import { supabase } from '../services/supabaseClient'
 import { ambienteLoja } from '../services/ambiente'
 import { caminhoBarca } from '../services/ambiente'
@@ -22,7 +23,7 @@ import type { Barca, Pedido, TextosPublicos } from '../types'
 import { calcularQuantidadesReservadas, fechamentoPedido, formatarQuantidade, resumirCarrinho } from '../utils/barcaCalculations'
 import { dinheiro } from '../utils/cliente'
 
-export function ClientePage() {
+export function ClientePage({ cliente }: { cliente: Cliente }) {
   const [barca, setBarca] = useState<Barca | null>()
   const [textos, definirTextos] = useState<TextosPublicos>(padrao.textos)
   const rodada = useRef<string | undefined>(undefined)
@@ -272,7 +273,7 @@ export function ClientePage() {
         </button>
       </div>
     </footer>}
-    {aberto && <Checkout dividir={(id,q,partes) => {
+    {aberto && <Checkout cliente={cliente} dividir={(id,q,partes) => {
       pacotes.atualizar(id, partes)
       setItens(atual => ({ ...atual, [id]: q }))
     }} link={linkComprovante} alterar={podeEditar ? alterarPedido : undefined} barca={barca} resumo={resumo} pedido={edicao ? undefined : pedido} edicao={edicao}

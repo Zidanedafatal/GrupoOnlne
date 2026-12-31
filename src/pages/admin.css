@@ -3,7 +3,8 @@
 .gestor button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .85rem; padding: 9px 12px; min-height: 42px; font-weight: 600 }
 .gestor :is(button[aria-pressed=true],.acao) { background: #076344; color: white }
 .gestor nav,.filtros { display: flex; gap: 6px; margin: 20px 0 }
-.gestor nav button { flex: 1; padding: 10px 6px }
+.gestor nav { flex-wrap: wrap }
+.gestor nav button { flex: 1 1 96px; padding: 10px 6px }
 .filtros { flex-wrap: wrap }
 .filtros button { border-radius: 24px; font-size: .8rem }
 .indicador { display: grid; align-content: space-between; gap: 10px; padding: 16px }

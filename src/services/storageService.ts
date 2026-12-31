@@ -1,3 +1,4 @@
+import { atualizarEnderecoLocal, clienteLocal } from './clientes.ts'
 import { normalizarNome, type ProdutoEstoque } from '../utils/entradas.ts'
 import type { Pendencia, StatusPagamento } from '../utils/pendencias.ts'
 import { precosPedido } from '../utils/estoqueMargem.ts'
@@ -169,7 +170,9 @@ export function lerMetas(id: string): MetasNaCompra | undefined {
 function localizar(barca: Barca, token?: string) {
   if (isSupabaseConfigured) return barca.pedidos.find(p => p.id === barca.pedidoTokenId)
   const id = acesso(barca.id).id
-  return barca.pedidos.find(p => p.status !== 'CANCELADO' && (token ? tokenLocal(p.id) === token : p.id === id))
+  const cliente = clienteLocal()
+  return barca.pedidos.find(p => p.status !== 'CANCELADO' && (!p.clienteId || p.clienteId === cliente?.id)
+    && (token ? tokenLocal(p.id) === token : p.id === id))
 }
 
 export function recuperarPix(barca: Barca) {
@@ -192,7 +195,7 @@ export async function getBarca(token = acesso(barcaSelecionada()).token): Promis
   const padrao = outras('').find(x => x.status === 'ABERTA')
   const viaToken = token && outras('').find(x => x.pedidos.some(p => tokenLocal(p.id) === token))
   const b = comSeletor(readStoredBarca(selecao || (viaToken && viaToken.id) || padrao?.id))
-  const pedido = token && b.pedidos.find(p => tokenLocal(p.id) === token)
+  const pedido = token && localizar(b, token)
   if (!await getSession() || (window.location?.pathname === '/' && b.pagamentosLiberados === false)) {
     if (b.pagamentosLiberados === false) {
       b.whatsappOrganizador = b.pix.whatsappOrganizador
@@ -343,7 +346,9 @@ export async function createPedido(entrada: NovoPedido, versao?: string): Promis
   if (isSupabaseConfigured) return remoto.createPedido(entrada, versao)
   const barca = readStoredBarca()
   const pedido = montarPedido(barca, entrada, versao)
+  pedido.clienteId = clienteLocal()?.id
   writeBarca({ ...barca, pedidos: [...barca.pedidos, pedido], updatedAt: pedido.updatedAt })
+  atualizarEnderecoLocal(entrada.endereco)
   registrarLocal(barca.id, pedido.id)
   return pedido
 }
@@ -425,7 +430,7 @@ function montarPedido(barca: Barca, entrada: NovoPedido, versao?: string, anteri
 
 function validarDono(barca: Barca, id: string, token: string) {
   const pedido = barca.pedidos.find(p => p.id === id)
-  if (!pedido || !token || tokenLocal(id) !== token) throw new Error('Pedido indisponível.')
+  if (!pedido || !token || tokenLocal(id) !== token || (pedido.clienteId && pedido.clienteId !== clienteLocal()?.id)) throw new Error('Pedido indisponível.')
   if (barca.status !== 'ABERTA' || pedido.status !== 'AGUARDANDO_PIX') {
     throw new Error('Pedido bloqueado. Fale com o organizador.')
   }
@@ -446,6 +451,7 @@ export async function editarPedido(id: string, entrada: EdicaoPedido, token: str
   }
   barca.pedidos = barca.pedidos.map(p => p.id === id ? novo : p)
   writeBarca({ ...barca, updatedAt: novo.updatedAt })
+  atualizarEnderecoLocal(entrada.endereco)
   return novo
 }
 

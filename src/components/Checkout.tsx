@@ -1,3 +1,4 @@
+import type { Cliente } from '../services/clientes'
 import { CampoEndereco, GrupoPagos } from './EntregaPedido'
 import { Pacotes } from './Pacotes'
 import { CampoObservacao } from './Observacao'
@@ -12,6 +13,7 @@ import { acesso } from '../services/acessoPedido'
 import { dinheiro, telefone } from '../utils/cliente'
 
 interface Props {
+  cliente: Cliente
   dividir: (id: string, q: number, partes?: number[]) => void
   link: string
   alterar?: () => void
@@ -53,10 +55,10 @@ function Itens({ resumo, editor }: { resumo: Props['resumo'], editor?: Pick<Prop
   </ul>
 }
 
-export function Checkout({ dividir, link, alterar, barca, resumo, pedido, edicao, atualizar, registrar, fechar }: Props) {
+export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedido, edicao, atualizar, registrar, fechar }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const chave = useRef<HTMLInputElement>(null)
-  const [fone, setFone] = useState(telefone(edicao?.whatsappCliente ?? ''))
+  const fone = telefone(cliente.whatsapp)
   const [erro, setErro] = useState('')
   const [feedback, setFeedback] = useState('')
   const [ocupado, processar] = useState(false)
@@ -161,10 +163,10 @@ export function Checkout({ dividir, link, alterar, barca, resumo, pedido, edicao
     <form className="grid gap-4" onSubmit={enviar}>
       {!pedido ? <>
         <Itens resumo={precos} editor={{barca, edicao, dividir}}/>
-        <label>Nome completo<input name="nome" defaultValue={edicao?.nomeCliente} autoComplete="name" placeholder="Seu nome e sobrenome" required/></label>
+        <label>Nome completo<input name="nome" value={cliente.nome} readOnly autoComplete="name" placeholder="Seu nome e sobrenome" required/></label>
         <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" required
-          placeholder="(11) 99999-9999" value={fone} onChange={e => setFone(telefone(e.target.value))}/></label>
-        <CampoEndereco obrigatorio valor={edicao?.endereco}/>
+          placeholder="(11) 99999-9999" value={fone} readOnly/></label>
+        <CampoEndereco obrigatorio valor={edicao?.endereco ?? cliente.enderecoPadrao}/>
         <CampoObservacao valor={edicao?.observacao}/>
         {!reserva && aviso}
         {!reserva && <small>A estimativa inclui sua seleção. O preço acompanha a meta até o envio do Pix. Confira o total antes de pagar.</small>}

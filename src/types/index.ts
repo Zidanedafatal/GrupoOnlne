@@ -80,6 +80,7 @@ export interface EdicaoPedidoAdmin extends EdicaoPedido {
 }
 
 export interface Pedido {
+  clienteId?: string
   statusPagamento?: import('../utils/pendencias.ts').StatusPagamento
   valorOriginal?: number
   valorFinal?: number
