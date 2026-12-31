@@ -424,7 +424,7 @@ test('comprovante usa valores do Pix, remove linhas vazias e preserva texto lite
   const p = { ...pedido, dataPedido: '2026-04-12', numeroPedido: 7, codigoPedido: undefined,
     observacao: '   ', valorEntrega: 5, status: 'AGUARDANDO_CONFIRMACAO', valorPix: 9.2 }
   const gerar = modelo => gerarMensagemComprovanteCliente(b, p, modelo)
-  assert.equal(gerar('{nome} {codigo}\n  {observacao}  \n{entrega} / {total}'), 'Ana 20260412-7\nR$ 5,00 / R$ 9,20')
+  assert.equal(gerar('{nome} {codigo}\n  {observacao}  \n{entrega} / {total}'), 'Ana 20260412-7\n    \nR$ 5,00 / R$ 9,20')
   assert.equal(gerarMensagemComprovanteCliente(b, { ...p, valorRedefinido: true, valorFinal: 10.5 }, '{total}'), 'R$ 10,50')
   assert.equal(gerar('  '), gerar())
   assert.match(gerar(), /Pedido #7 · 12\/04\/2026/)
@@ -527,6 +527,12 @@ test('endereço local e liberação do grupo de pagos', async () => {
   assert.equal((await db.getBarca()).linkGrupoPagos,linkGrupoPagos)
 })
 
+test('compartilhamento preserva espaços e linhas em branco dos modelos', () => {
+  for (const gerar of [gerarMensagemDivulgacaoBarca, gerarMensagemMetaBatida]) {
+    assert.equal(gerar(mockBarca,'URL','  {titulo}  \n\n  \n  {link}\n'), '  '+mockBarca.titulo+'  \n\n  \n  URL\n')
+  }
+})
+
 test('PDF de etiquetas usa só os dados de entrega e os identificadores', async () => {
   delete globalThis.window
   const {montarEtiquetas,gerarPdf} = await import('../src/utils/etiquetas.ts')
@@ -540,7 +546,14 @@ test('PDF de etiquetas usa só os dados de entrega e os identificadores', async 
   assert.equal(montarEtiquetas(pedidos,true).length,1)
   assert.match(lote[0].codigo,/^BR[0-9]{14}$/)
   assert.notEqual(lote[0].codigo,lote[1].codigo)
-  assert.deepEqual(Object.keys(lote[0]).sort(),['codigo','endereco','nome','pedido','telefone'])
+  assert.deepEqual(Object.keys(lote[0]).sort(),['bairro','cep','codigo','endereco','nf','nome','pedido','soc','telefone'])
+  assert.equal(lote[0].cep,'')
+  assert.equal(lote[0].bairro,'Centro')
+  assert.equal(lote[0].pedido,'1')
+  const [extra] = montarEtiquetas([{...pedidos[0],numeroPedido:undefined,soc:'A12',nf:75,
+    endereco:'Rua A, 12, Bairro: Luz, CEP: 12345-678'}],true)
+  assert.deepEqual([extra.soc,extra.nf,extra.endereco,extra.bairro,extra.cep],['A12','75','Rua A, 12','Luz','12345-678'])
+  for (const numero of [extra.pedido,lote[0].soc,lote[0].nf]) assert.match(numero,/^\d+$/)
   const pdf = await gerarPdf(lote,await readFile('public/referencia.entrega.jpg'))
   assert.equal(pdf.getNumberOfPages(),2)
   assert.ok(pdf.output('arraybuffer').byteLength>1000)

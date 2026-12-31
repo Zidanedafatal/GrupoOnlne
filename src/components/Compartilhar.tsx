@@ -32,7 +32,8 @@ export function LinksLoja({ ambiente }: { ambiente: string }) {
   </div>
 }
 
-function Copiar({ texto, rotulo }: { texto: string, rotulo: string }) {
+function Copiar({ modelo, rotulo }: { modelo: string, rotulo: string }) {
+  const [texto, editar] = useState(modelo)
   const campo = useRef<HTMLTextAreaElement>(null)
   const [feedback, informar] = useState('')
   async function copiar() {
@@ -46,10 +47,13 @@ function Copiar({ texto, rotulo }: { texto: string, rotulo: string }) {
     }
   }
   return <div className="grid min-w-0 gap-2">
-    <textarea ref={campo} readOnly value={texto} aria-label={'Prévia · ' + rotulo}
-      rows={5} className="w-full p-3 text-sm" onFocus={e => e.target.select()}/>
+    <textarea ref={campo} value={texto} aria-label={'Prévia · ' + rotulo}
+      rows={5} className="w-full whitespace-pre-wrap p-3 text-sm"
+      onChange={e => { editar(e.target.value); informar('') }}/>
     <div className="flex flex-wrap items-center gap-3">
-      <button onClick={copiar}>{rotulo}</button>
+      <button type="button" onClick={copiar}>{rotulo}</button>
+      {texto !== modelo && <button type="button" className="alternativa"
+        onClick={() => { editar(modelo); informar('') }}>Restaurar modelo</button>}
       <a target="_blank" rel="noopener noreferrer" className="verde text-sm font-semibold underline"
         href={'https://wa.me/?text=' + encodeURIComponent(texto)}>
         Enviar no WhatsApp
@@ -62,13 +66,16 @@ function Copiar({ texto, rotulo }: { texto: string, rotulo: string }) {
 export function Compartilhar({ barca, ambiente }: { barca: Barca, ambiente: string }) {
   const modelos = useContext(Sistema).templatesWhatsapp
   const url = linkBarca(ambiente,barca.id)
+  const divulgacao = gerarMensagemDivulgacaoBarca(barca, url, modelos.divulgacao)
+  const meta = barca.pagamentosLiberados !== false && gerarMensagemMetaBatida(barca, url, modelos.meta)
   const local = /^(localhost$|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]$)/.test(window.location.hostname)
   return <details className="produto mt-3">
     <summary className="verde cursor-pointer font-bold">Compartilhar barca</summary>
     <div className="mt-4 grid gap-4">
       {local && <small>Link local de teste — após publicar, este botão gerará o link oficial da barca.</small>}
-      <Copiar texto={gerarMensagemDivulgacaoBarca(barca, url, modelos.divulgacao)} rotulo="Copiar divulgação pro grupo"/>
-      {barca.pagamentosLiberados !== false && <Copiar texto={gerarMensagemMetaBatida(barca, url, modelos.meta)} rotulo="Copiar aviso de meta / Pix"/>}
+      <small>Edite antes de enviar. As alterações não mudam os modelos das configurações.</small>
+      <Copiar key={barca.id + divulgacao} modelo={divulgacao} rotulo="Copiar divulgação pro grupo"/>
+      {meta && <Copiar key={'meta-' + barca.id + meta} modelo={meta} rotulo="Copiar aviso de meta / Pix"/>}
     </div>
   </details>
 }

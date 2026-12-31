@@ -9,12 +9,12 @@ import { padrao } from './configuracoes.ts'
 
 export function preencher(modelo: string, valores: Record<string, string>) {
   return modelo.replace(/\{(\w+)\}/g, (original, nome) =>
-    Object.hasOwn(valores, nome) ? valores[nome] : original).split('\n').filter(linha => linha.trim()).join('\n')
+    Object.hasOwn(valores, nome) ? valores[nome] : original)
 }
 
 export function gerarMensagemDivulgacaoBarca(b: Barca, urlPublica: string, modelo = padrao.templatesWhatsapp.divulgacao) {
   return preencher(modelo, {
-    titulo: b.titulo, descricao: b.descricao.trim(),
+    titulo: b.titulo, descricao: b.descricao,
     produtos: b.itens.filter(i => i.ativo).map(i => i.sobEncomenda
       ? '• ' + i.nome + ' · ' + reais(i.precoNormal) + ' / ' + formatarQuantidade(i.quantidadeBasePreco, i.unidade)
       : '• ' + i.nome + ' (' +
@@ -71,5 +71,6 @@ export function renderizarComprovante(modelo: string | undefined, valores: Recor
   'nome' | 'barca' | 'codigo' | 'pedido' | 'itens' | 'entrega' | 'total' | 'observacao', string
 >) {
   const original = padrao.templatesWhatsapp.comprovanteCliente
-  return preencher(modelo?.trim() || original, valores) || preencher(original, valores)
+  const texto = preencher(modelo?.trim() ? modelo : original, valores)
+  return texto.trim() ? texto : preencher(original, valores)
 }
