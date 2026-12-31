@@ -6,6 +6,7 @@ import { instrucaoSeparacao } from '../utils/barcaCalculations'
 import { GrupoPagos } from '../components/EntregaPedido'
 import { AcessoPedido } from '../components/AcessoPedido'
 import { padrao } from '../utils/configuracoes'
+import { gerarMensagemComprovanteCliente } from '../utils/whatsappMessages'
 import { lerTextos } from '../services/storageService'
 import { Observacao } from '../components/Observacao'
 import { localizador } from '../utils/localizador'
@@ -133,6 +134,19 @@ export function ClientePage() {
   const reserva = barca.pagamentosLiberados === false
   const contato = 'https://wa.me/' + (barca.whatsappOrganizador ?? barca.pix?.whatsappOrganizador ?? '').replace(/\D/g, '')
   const valores = pedido && fechamentoPedido(pedido, barca)
+  const numero = barca.pix?.whatsappOrganizador.replace(/\D/g, '') ?? ''
+  const linkComprovante = pedido && !reserva
+    ? 'https://wa.me/' + (numero.length <= 11 ? '55' : '') + numero + '?text=' +
+      encodeURIComponent(gerarMensagemComprovanteCliente(barca, pedido, textos.comprovanteCliente))
+    : ''
+  function alterarPedido() {
+    if (!pedido || !podeEditar) return
+    abrir(false)
+    pacotes.iniciar(pedido)
+    setItens(Object.fromEntries(pedido.itens.map(l => [l.itemBarcaId, l.quantidade])))
+    editar(true)
+    informar('')
+  }
   function descartar() {
     editar(false)
     pacotes.iniciar()
@@ -161,11 +175,13 @@ export function ClientePage() {
     }
   }
 
-  function registrar(novo: Pedido) {
+  function registrar(novo: Pedido, verPix = false) {
+    leitura.current++
     guardar(novo)
     informar('')
     if (novo.status === 'AGUARDANDO_PIX') {
       descartar()
+      abrir(verPix)
       window.scrollTo(0, 0)
       void carregar()
     }
@@ -213,16 +229,13 @@ export function ClientePage() {
         {valores && <Fechamento {...valores} totalAjustado={pedido?.valorRedefinido ? pedido.valorFinal : undefined} titulo={anotado ? 'Total estimado com entrega' : 'Total do pedido'}/>}
         {podeEditar ? <>
           {!reserva && <small>{textos.promocao}</small>}
-          <button className="acao" onClick={() => {
-            pacotes.iniciar(pedido)
-            setItens(Object.fromEntries(pedido.itens.map(l => [l.itemBarcaId, l.quantidade])))
-            editar(true)
-            informar('')
-          }}>Alterar pedido</button>
+          <button className="alternativa" onClick={alterarPedido}>Alterar pedido</button>
         </> : null}
         {podeCancelar && pedido.mercadoriaEntregue && <small>Para alterar os itens já entregues, fale com a equipe.</small>}
         {podeCancelar && <button className="text-red-800 py-2" onClick={cancelar}>Cancelar pedido</button>}
-        {anotado && !reserva && <button className="alternativa" onClick={async () => {
+        {!reserva && pedido.status === 'AGUARDANDO_CONFIRMACAO' &&
+          <a className="acao" href={linkComprovante} target="_blank" rel="noopener noreferrer">Enviar comprovante no WhatsApp</a>}
+        {anotado && !reserva && <button className="acao" onClick={async () => {
           const atual = await getBarca().catch(() => undefined)
           if (atual === null) return setBarca(null)
           if (!atual) return informar('Confira a conexão e tente novamente.')
@@ -231,7 +244,7 @@ export function ClientePage() {
           guardar(meu)
           if (meu?.status === 'AGUARDANDO_PIX') abrir(true)
           else informar('Pedido atualizado. Confira a situação com o organizador.')
-        }}>{textos.pagar}</button>}
+        }}>{textos.pagar === 'Ver dados do Pix / Pagar agora' ? padrao.textos.pagar : textos.pagar}</button>}
         <AcessoPedido key={pedido.id} pedido={pedido} fechada={fechada} contato={contato} sair={sairDoPedido}/>
       </>}
     </section>}
@@ -262,7 +275,7 @@ export function ClientePage() {
     {aberto && <Checkout dividir={(id,q,partes) => {
       pacotes.atualizar(id, partes)
       setItens(atual => ({ ...atual, [id]: q }))
-    }} modeloComprovante={textos.comprovanteCliente} barca={barca} resumo={resumo} pedido={edicao ? undefined : pedido} edicao={edicao}
+    }} link={linkComprovante} alterar={podeEditar ? alterarPedido : undefined} barca={barca} resumo={resumo} pedido={edicao ? undefined : pedido} edicao={edicao}
       atualizar={setBarca} fechar={() => abrir(false)}
       registrar={registrar}/>}
   </main>

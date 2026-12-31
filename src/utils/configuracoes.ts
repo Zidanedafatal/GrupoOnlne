@@ -8,7 +8,7 @@ export const padrao: ConfiguracoesSistema = {
     aguarde: 'Aguarde o organizador abrir a próxima lista.',
     fechada: 'Barca encerrada para novos pedidos.', produtos: 'Escolha seus produtos',
     promocao: 'A promoção depende da meta da lista. Confira o valor atualizado antes de pagar.',
-    revisar: 'Revisar e anotar pedido', pagar: 'Ver dados do Pix / Pagar agora',
+    revisar: 'Revisar e anotar pedido', pagar: 'Ver dados do Pix para pagar agora',
   },
   templatesWhatsapp: {
     divulgacao: `*{titulo}*

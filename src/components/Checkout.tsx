@@ -1,6 +1,5 @@
 import { CampoEndereco, GrupoPagos } from './EntregaPedido'
 import { Pacotes } from './Pacotes'
-import { gerarMensagemComprovanteCliente } from '../utils/whatsappMessages'
 import { CampoObservacao } from './Observacao'
 import { localizador } from '../utils/localizador'
 import { Fechamento } from './Fechamento'
@@ -14,13 +13,14 @@ import { dinheiro, telefone } from '../utils/cliente'
 
 interface Props {
   dividir: (id: string, q: number, partes?: number[]) => void
-  modeloComprovante?: string
+  link: string
+  alterar?: () => void
   barca: Barca
   resumo: ReturnType<typeof resumirCarrinho>
   edicao?: Pedido
   pedido?: Pedido
   atualizar: (b: Barca | null) => void
-  registrar: (p: Pedido) => void
+  registrar: (p: Pedido, verPix?: boolean) => void
   fechar: () => void
 }
 
@@ -53,14 +53,14 @@ function Itens({ resumo, editor }: { resumo: Props['resumo'], editor?: Pick<Prop
   </ul>
 }
 
-export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, edicao, atualizar, registrar, fechar }: Props) {
+export function Checkout({ dividir, link, alterar, barca, resumo, pedido, edicao, atualizar, registrar, fechar }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const chave = useRef<HTMLInputElement>(null)
   const [fone, setFone] = useState(telefone(edicao?.whatsappCliente ?? ''))
   const [erro, setErro] = useState('')
   const [feedback, setFeedback] = useState('')
   const [ocupado, processar] = useState(false)
-  const [sucesso, concluir] = useState(false)
+  const sucesso = pedido?.status === 'AGUARDANDO_CONFIRMACAO' || pedido?.status === 'PAGO'
   const { pix } = barca
   const reserva = barca.pagamentosLiberados === false
   const bloqueado = barca.status === 'FECHADA' || !resumo.quantidade
@@ -74,7 +74,7 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
   useEffect(() => {
     dialog.current?.querySelector('h2')?.focus()
     dialog.current?.scrollTo(0, 0)
-  }, [pedido, sucesso])
+  }, [pedido?.id, sucesso])
 
   function sair() {
     if (ocupado) return
@@ -86,14 +86,19 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
     if (ocupado) return
     setErro('')
     processar(true)
+    let janela: Window | null = null
     try {
       if (pedido) {
-        if (reserva) return
+        if (reserva || sucesso) return
+        // Abrir durante o toque para evitar o bloqueio de pop-ups após a resposta.
+        janela = window.open('about:blank', '_blank')
+        if (janela) janela.opener = null
         const confirmado = await updatePedidoStatus(pedido.id, 'AGUARDANDO_CONFIRMACAO')
         registrar(confirmado)
-        concluir(true)
-        atualizar(await getBarca())
+        if (janela && !janela.closed) janela.location.replace(link)
+        void getBarca().then(atualizar).catch(() => {})
       } else {
+        const verPix = !reserva && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pix'
         const dados = new FormData(event.currentTarget)
         const nome = String(dados.get('nome') ?? '').trim()
         const digitos = fone.replace(/\D/g, '')
@@ -101,8 +106,13 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
           setErro('Informe seu nome e o WhatsApp com DDD.')
           return
         }
+        const endereco = String(dados.get('endereco') ?? '').trim()
+        if (!endereco) {
+          setErro('Informe o endereço de entrega.')
+          return
+        }
         const entrada = {
-          endereco: String(dados.get('endereco') ?? '').trim(),
+          endereco,
           observacao: String(dados.get('observacao') ?? '').trim(),
           nomeCliente: nome, whatsappCliente: '55' + digitos, barcaId: barca.id,
           itens: resumo.linhas.map(({ itemBarcaId, quantidade, divisaoSeparacao }) => ({ itemBarcaId, quantidade, divisaoSeparacao })),
@@ -110,9 +120,10 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
         const novo = edicao
           ? await editarPedido(edicao.id, entrada, acesso(barca.id).token ?? '')
           : await createPedido(entrada, barca.updatedAt)
-        registrar(novo)
+        registrar(novo, verPix)
       }
     } catch (e) {
+      janela?.close()
       setErro(e instanceof Error ? e.message : 'Não foi possível salvar. Tente novamente.')
       await getBarca().then(atualizar).catch(() => {})
     } finally {
@@ -141,13 +152,10 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
   const fechamento = <Fechamento subtotal={precos.valorComDesconto} entrega={precos.valorEntrega}
     total={precos.totalComDesconto} totalAjustado={pedido?.valorRedefinido ? pedido.valorFinal : undefined} titulo={pedido ? 'Total do Pix' : 'Total estimado com entrega'}/>
   const aviso = <p className={'tarifa p-3 rounded-xl text-sm font-medium ' + precos.tipo}>{precos.aviso}</p>
-  const mensagem = pedido && !reserva ? gerarMensagemComprovanteCliente(barca, pedido, modeloComprovante) : ''
-  const numero = pix?.whatsappOrganizador.replace(/\D/g, '') ?? ''
-  const link = 'https://wa.me/' + (numero.length <= 11 ? '55' : '') + numero + '?text=' + encodeURIComponent(mensagem)
 
   return <dialog ref={dialog} aria-labelledby="titulo" onCancel={e => { e.preventDefault(); sair() }}>
     <div className="linha mb-4">
-      <h2 id="titulo" tabIndex={-1}>{sucesso ? 'Pedido registrado!' : pedido ? (reserva ? 'Sua reserva' : 'Pagamento via Pix') : 'Revisar pedido'}</h2>
+      <h2 id="titulo" tabIndex={-1}>{sucesso ? 'Pagamento informado' : pedido ? (reserva ? 'Sua reserva' : 'Pagamento via Pix') : 'Revisar pedido'}</h2>
       <button aria-label="Fechar" onClick={sair} disabled={ocupado}><X/></button>
     </div>
     <form className="grid gap-4" onSubmit={enviar}>
@@ -156,35 +164,37 @@ export function Checkout({ dividir, modeloComprovante, barca, resumo, pedido, ed
         <label>Nome completo<input name="nome" defaultValue={edicao?.nomeCliente} autoComplete="name" placeholder="Seu nome e sobrenome" required/></label>
         <label>WhatsApp<input type="tel" inputMode="tel" autoComplete="tel-national" required
           placeholder="(11) 99999-9999" value={fone} onChange={e => setFone(telefone(e.target.value))}/></label>
-        <CampoEndereco valor={edicao?.endereco}/>
+        <CampoEndereco obrigatorio valor={edicao?.endereco}/>
         <CampoObservacao valor={edicao?.observacao}/>
         {!reserva && aviso}
         {!reserva && <small>A estimativa inclui sua seleção. O preço acompanha a meta até o envio do Pix. Confira o total antes de pagar.</small>}
         {fechamento}
         {bloqueado && <p role="alert">Pedido indisponível. Volte à lista de produtos.</p>}
-        <button className="acao" disabled={ocupado || bloqueado}>{edicao ? 'Salvar alterações' : reserva ? 'Fazer reserva' : 'Confirmar na lista'}</button>
+        <button className={edicao || reserva ? 'acao' : 'alternativa'} disabled={ocupado || bloqueado}>{edicao ? 'Salvar alterações' : reserva ? 'Fazer reserva' : 'Confirmar na lista'}</button>
+        {!edicao && !reserva && <button className="acao" value="pix" disabled={ocupado || bloqueado}>Confirmar e ver Pix</button>}
       </> : reserva ? <p>Reserva confirmada! Avisaremos no WhatsApp assim que bater a meta para liberar o pagamento.</p> : <>
         <small className="break-all">{localizador(pedido)}</small>
         {sucesso ? <>
           <CheckCircle2 size={60} className="mx-auto verde"/>
-          <p className="text-center" role="status">Aguardando o organizador conferir o Pix.</p>
+          <p className="text-center" role="status">{pedido.status === 'PAGO' ? 'Pagamento confirmado.' : 'Aguardando o organizador conferir o Pix.'}</p>
+          <a className="acao" target="_blank" rel="noopener noreferrer" href={link}>
+            <MessageCircle size={18}/>Enviar comprovante no WhatsApp
+          </a>
+          <small>Anexe o comprovante à mensagem no WhatsApp.</small>
           <GrupoPagos link={barca.linkGrupoPagos}/>
-          <button type="button" className="acao" onClick={sair}>Voltar à barca</button>
         </> : <>
           {fechamento}
           <p>Titular do Pix: <b>{pix.beneficiario}</b></p>
-          <Itens resumo={precos}/>
-          {aviso}
           {pix.qrCodeUrl && <img className="mx-auto size-44 object-contain" src={pix.qrCodeUrl} alt="QR Code Pix"/>}
           <label>Chave Pix<input ref={chave} readOnly value={pix.chavePix} onClick={e => e.currentTarget.select()}/></label>
           <button className="alternativa" type="button" onClick={copiar}><Copy size={18}/>Copiar Chave Pix</button>
           {feedback && <span role="status" className="verde">{feedback}</span>}
           <small>Confira o valor atual antes de pagar. Faça a transferência no app do seu banco. Depois, confirme o envio abaixo.</small>
-          <button className="acao" disabled={ocupado}>Já fiz o pagamento</button>
+          <button className="acao" disabled={ocupado}>Já fiz o pagamento — Enviar comprovante no WhatsApp</button>
+          {alterar && <button type="button" className="alternativa" disabled={ocupado} onClick={alterar}>Alterar pedido</button>}
+          {aviso}
+          <Itens resumo={precos}/>
         </>}
-        <a className="alternativa" target="_blank" rel="noopener noreferrer" href={link}>
-          <MessageCircle size={18}/>Enviar comprovante no WhatsApp
-        </a>
       </>}
       {erro && <p role="alert">{erro}</p>}
     </form>
