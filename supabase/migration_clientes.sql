@@ -1,3 +1,4 @@
+-- Em seguida, aplicar migration_correcao_login_cliente.sql
 -- Aplicar após migration_barcas_paralelas_e_meta.sql
 begin;
 create table public.clientes (

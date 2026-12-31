@@ -12,9 +12,40 @@ export const sessaoCliente = () => localStorage.getItem(chaveSessao())
 
 export function normalizarWhatsApp(valor: string) {
   const d = valor.replace(/\D/g, '')
-  const numero = d.length <= 11 ? '55' + d : d
+  const numero = d.length === 10 || d.length === 11 ? '55' + d : d
   if (!/^55[1-9]\d{9,10}$/.test(numero)) throw new Error('Informe o WhatsApp com DDD.')
   return numero
+}
+
+function normalizarPin(valor?: string) {
+  const pin = valor?.trim()
+  if (!pin || !/^\d{4}$/.test(pin)) throw new Error('Informe um PIN de 4 dígitos.')
+  return pin
+}
+
+type AcaoAcesso = 'cadastrar' | 'entrar' | 'status' | 'sair'
+
+function falhaTecnica(acao: string, erro: unknown): never {
+  // Não registrar os argumentos da RPC, dados da conta ou tokens.
+  const e = erro as { code?: string, message?: string, hint?: string }
+  console.error('[clientes]', acao, { code: e?.code, message: e?.message, hint: e?.hint })
+  throw new Error('Falha técnica ao consultar o serviço de clientes. Tente novamente em instantes.')
+}
+
+export function interpretarAcesso(acao: AcaoAcesso, data: unknown): ContaCliente | null {
+  if (acao === 'sair' || (acao === 'status' && data === null)) return null
+  const c = doBanco<ContaCliente & { erro?: string, tentarEm?: string } | null>(data)
+  if (c?.erro === 'credenciais_invalidas') throw new Error('WhatsApp ou PIN incorreto para esta loja.')
+  if (c?.erro === 'ja_cadastrado') throw new Error('WhatsApp já cadastrado. Use Entrar.')
+  if (c?.erro === 'limite_tentativas') {
+    const hora = c.tentarEm && new Date(c.tentarEm).toLocaleTimeString('pt-BR')
+    throw new Error('Limite de tentativas atingido. ' + (hora ? 'Tente novamente às ' + hora + '.' : 'Aguarde 15 minutos.'))
+  }
+  if (!c?.id || !c.nome || !c.whatsapp || !['pendente','aprovado','bloqueado'].includes(c.status)
+    || (c.status !== 'bloqueado' && !c.sessao)) {
+    falhaTecnica(acao, new Error('Resposta inesperada de acesso_cliente. Verifique migration_correcao_login_cliente.sql.'))
+  }
+  return c
 }
 
 // Somente para a demonstração sem Supabase.
@@ -43,14 +74,24 @@ export function atualizarEnderecoLocal(endereco?: string) {
   }
 }
 
-export async function acessar(acao: 'cadastrar' | 'entrar' | 'status' | 'sair', sessao?: string,
+export async function acessar(acao: AcaoAcesso, sessao?: string,
   telefone?: string, pin?: string, nome?: string): Promise<ContaCliente | null> {
+  if (acao === 'cadastrar' || acao === 'entrar') {
+    telefone = normalizarWhatsApp(telefone ?? '')
+    pin = normalizarPin(pin)
+  }
   if (supabase) {
-    const { data, error } = await supabase.rpc('acesso_cliente', {
-      p_ambiente: ambienteLoja(), acao, telefone, pin, nome_cliente: nome, sessao,
-    })
-    if (error) throw new Error(error.message)
-    return doBanco(data)
+    let data: unknown
+    try {
+      const resposta = await supabase.rpc('acesso_cliente', {
+        p_ambiente: ambienteLoja(), acao, telefone, pin, nome_cliente: nome, sessao,
+      })
+      if (resposta.error) throw resposta.error
+      data = resposta.data
+    } catch (error) {
+      falhaTecnica(acao, error)
+    }
+    return interpretarAcesso(acao, data)
   }
   const hash = pin && await hashPin(pin)
   const lista = registros()
@@ -60,7 +101,8 @@ export async function acessar(acao: 'cadastrar' | 'entrar' | 'status' | 'sair', 
     c = { id: crypto.randomUUID(), nome, whatsapp: telefone, hash, status: 'pendente' }
     lista.push(c)
   }
-  if (!c || (acao === 'entrar' && c.hash !== hash)) return null
+  if (acao === 'entrar' && (!c || c.hash !== hash)) throw new Error('WhatsApp ou PIN incorreto para esta loja.')
+  if (!c) return null
   if (acao !== 'status') {
     c.sessao = acao === 'sair' || c.status === 'bloqueado' ? undefined : crypto.randomUUID()
     salvar(lista)
@@ -70,9 +112,10 @@ export async function acessar(acao: 'cadastrar' | 'entrar' | 'status' | 'sair', 
 }
 
 export async function gerirClientes(acao: AcaoCliente = 'listar', cliente?: string, pin?: string): Promise<Cliente[]> {
+  if (acao === 'resetar') pin = normalizarPin(pin)
   if (supabase) {
     const { data, error } = await supabase.rpc('gerir_clientes', { acao, cliente, pin })
-    if (error) throw new Error(error.message)
+    if (error) falhaTecnica(acao, error)
     return doBanco(data)
   }
   await exigirAdmin()

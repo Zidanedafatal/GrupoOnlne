@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ShoppingBag } from 'lucide-react'
-import { acessar, chaveSessao, normalizarWhatsApp, sessaoCliente, type ContaCliente } from '../services/clientes'
+import { acessar, chaveSessao, sessaoCliente, type ContaCliente } from '../services/clientes'
 import { ClientePage } from '../pages/ClientePage'
 
 export function AcessoCliente() {
@@ -53,11 +53,11 @@ export function AcessoCliente() {
       if (dados && cadastro && !nome) throw new Error('Informe seu nome.')
       const c = dados
         ? await acessar(cadastro ? 'cadastrar' : 'entrar', undefined,
-          normalizarWhatsApp(String(dados.get('telefone'))), String(dados.get('pin')), nome)
+          String(dados.get('telefone')), String(dados.get('pin')), nome)
         : await acessar('status', conta?.sessao)
       if (!c) {
         definir(null)
-        avisar(dados ? 'Confira o WhatsApp e o PIN. Após 5 erros, aguarde 15 minutos.' : 'Sessão expirada. Entre novamente.')
+        avisar('Sessão expirada. Entre novamente.')
         return
       }
       if (c.status === 'aprovado' && c.sessao) localStorage.setItem(chaveSessao(), c.sessao)
@@ -102,8 +102,8 @@ export function AcessoCliente() {
         <form key={String(cadastro)} className="grid gap-4" onSubmit={entrar}>
           {cadastro && <label>Nome completo<input name="nome" autoComplete="name" required maxLength={120}/></label>}
           <label>WhatsApp com DDD<input name="telefone" type="tel" autoComplete="tel" required placeholder="(11) 99999-9999"/></label>
-          <label>PIN de 4 dígitos<input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}"
-            autoComplete={cadastro ? 'new-password' : 'current-password'} required maxLength={4}/></label>
+          <label>PIN de 4 dígitos<input name="pin" type="password" inputMode="numeric"
+            autoComplete={cadastro ? 'new-password' : 'current-password'} required/></label>
           <button className="acao justify-center p-3" disabled={ocupado}>{ocupado ? 'Aguarde…' : cadastro ? 'Criar conta' : 'Entrar'}</button>
           <small>{cadastro ? 'O organizador precisa aprovar seu cadastro.' : 'Esqueceu o PIN? Peça ao organizador para redefini-lo.'}</small>
         </form>
