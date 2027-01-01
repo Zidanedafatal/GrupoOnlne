@@ -62,8 +62,8 @@ function Dados({ cliente }: { cliente: HistoricoCliente }) {
         </div>)}
       </section>}
       <section>
-        <h3>Últimas compras</h3>
-        {pedidos.slice(0,5).map(p => <article className="border-b border-slate-200 py-3 text-sm" key={p.id}>
+        <h3>Histórico de compras</h3>
+        {pedidos.map(p => <article className="border-b border-slate-200 py-3 text-sm" key={p.id}>
           <div className="linha flex-wrap">
             <time dateTime={p.createdAt}>{new Date(p.createdAt).toLocaleDateString('pt-BR')}</time>
             <b>{dinheiro(p.total)}</b>

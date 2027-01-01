@@ -324,7 +324,9 @@ export async function createPedido(entrada: NovoPedido, versao?: string): Promis
   const barca = readStoredBarca()
   const pedido = montarPedido(barca, entrada, versao)
   pedido.clienteId = clienteLocal()?.id
+  if (entrada.clienteEsperado && pedido.clienteId !== entrada.clienteEsperado) throw new Error('Sessão expirada. Entre novamente.')
   const salvarPerfil = prepararPerfilLocal(entrada)
+  await (await import('./entradas.ts')).registrarCustosLocais(barca, pedido)
   writeBarca({ ...barca, pedidos: [...barca.pedidos, pedido], updatedAt: pedido.updatedAt })
   salvarPerfil?.()
   registrarLocal(barca.id, pedido.id)
@@ -350,6 +352,7 @@ export async function criarPedidoAdmin(entrada: NovoPedidoAdmin): Promise<Pedido
   p.valorPix = calcularValorPedido(p, b).totalComDesconto
   p.status = status
   if (status === 'PAGO') await aplicarPagamentoLocal(b, p, 'pago')
+  await (await import('./entradas.ts')).registrarCustosLocais(b, p)
   writeBarca({ ...b, updatedAt: p.updatedAt })
   return p
 }
@@ -419,6 +422,7 @@ export async function editarPedido(id: string, entrada: EdicaoPedido, token: str
   if (isSupabaseConfigured) return remoto.editarPedido(id, entrada, token)
   const barca = readStoredBarca()
   const atual = validarDono(barca, id, token)
+  if (entrada.clienteEsperado && entrada.clienteEsperado !== clienteLocal()?.id) throw new Error('Sessão expirada. Entre novamente.')
   if (atual.estoqueBaixado) throw new Error('Mercadoria entregue. Solicite a alteração à equipe.')
   const novo = montarPedido({ ...barca, pedidos: barca.pedidos.filter(p => p.id !== id) }, {
     barcaId: barca.id, endereco: entrada.endereco, observacao: entrada.observacao, nomeCliente: entrada.nomeCliente ?? atual.nomeCliente,
@@ -429,6 +433,7 @@ export async function editarPedido(id: string, entrada: EdicaoPedido, token: str
   }
   barca.pedidos = barca.pedidos.map(p => p.id === id ? novo : p)
   const salvarPerfil = prepararPerfilLocal(entrada)
+  await (await import('./entradas.ts')).registrarCustosLocais(barca, novo)
   writeBarca({ ...barca, updatedAt: novo.updatedAt })
   salvarPerfil?.()
   return novo
@@ -472,6 +477,7 @@ export async function editarPedidoAdmin(id: string, entrada: EdicaoPedidoAdmin):
   novo.valorPix = mudou ? calcularValorPedido(novo, b).totalComDesconto
     : calcularTotalComEntrega(fechamentoPedido(p, b).subtotal, valorEntrega)
   if (mudou && novo.estoqueBaixado) await (await import('./entradas.ts')).movimentarLocal(b, novo, true)
+  if (mudou) await (await import('./entradas.ts')).registrarCustosLocais(b, novo)
   writeBarca({ ...b, updatedAt: novo.updatedAt })
   return novo
 }
@@ -658,6 +664,10 @@ export async function lerBarcaEncerrada(barcaId: string) {
   await exigirAdmin()
   const b = historico().find(b => b.id === barcaId)
   if (!b) throw new Error('Barca não encontrada.')
+  if (b.pedidos.length && (await getSession())?.role === 'ceo') {
+    const { registrarCustosLocais } = await import('./entradas.ts')
+    b.custosPedido = (await Promise.all(b.pedidos.map(p => registrarCustosLocais(b, p, true)))).flat()
+  }
   return b
 }
 

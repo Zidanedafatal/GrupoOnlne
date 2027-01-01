@@ -520,7 +520,7 @@ function Historico({ cancelar, financeiro, criar, atualizar, ceo, recarregarFila
   if (detalhe) return <section className="grid gap-4">
     <button className="justify-self-start" onClick={() => abrir(undefined)}>Voltar ao Histórico</button>
     <h2>{detalhe.titulo}</h2>
-    {ceo && <Lucro valor={resultados.custos && apurar(detalhe, resultados.custos)} falha={resultados.falha}/>}
+    {ceo && <Lucro valor={apurar(detalhe)} falha={resultados.falha}/>}
     <p className="rounded-xl bg-slate-100 p-3">Barca encerrada em {data(detalhe.encerradaEm ?? detalhe.updatedAt)} · Pagamentos podem ser atualizados</p>
     <h2>Resumo e pedidos</h2>
     <Conferencia barca={detalhe} atualizar={b => { if (b) { abrir(b); resultados.atualizar(b) } void recarregarFila() }}/>

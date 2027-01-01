@@ -11,7 +11,7 @@ const mes = new Intl.DateTimeFormat('pt-BR', { month: '2-digit', year: 'numeric'
 export function Lucro({ valor, falha }: { valor?: Apuracao, falha: boolean }) {
   if (!valor) return <small>{falha ? 'Lucro indisponível' : 'Calculando lucro…'}</small>
   if (valor.incompleto) return <small>Lucro e margem indisponíveis por falta de custo no estoque.</small>
-  return <p>Lucro estimado <b>{reais(valor.lucro)}</b> · Margem <b>{percentual(valor.margem)}</b></p>
+  return <p>Lucro líquido{valor.estimado && ' estimado'} <b>{reais(valor.lucro)}</b> · Margem <b>{percentual(valor.margem)}</b></p>
 }
 
 export function Financeiro({ lista }: { lista: ResumoBarcaEncerrada[] }) {
@@ -24,7 +24,7 @@ export function Financeiro({ lista }: { lista: ResumoBarcaEncerrada[] }) {
   }, [lista, filtro, atual])
   return <section className="grid gap-4">
     <h2>Financeiro</h2>
-    <small>Pedidos pagos de barcas encerradas. Faturamento inclui entrega. Lucro estimado com custos atuais do estoque por nome e unidade, sem outras despesas.</small>
+    <small>Pedidos pagos de barcas encerradas. Faturamento inclui entrega. Lucro líquido = faturamento menos o custo dos produtos registrado no pedido. Outras despesas não são descontadas.</small>
     <div className="flex flex-wrap gap-2">
       {['Últimas 7 barcas', 'Este mês', 'Tudo'].map((nome,i) =>
         <button key={nome} aria-pressed={i === filtro} onClick={() => selecionar(i)}>{nome}</button>)}
@@ -42,10 +42,11 @@ function Painel({ lista }: { lista: ResumoBarcaEncerrada[] }) {
   const maximo = Math.max(1, ...barcas.filter(b => !b.incompleto).map(b => Math.abs(b.lucro)))
   const cards = {
     Faturamento: reais(r.receita), 'Custo dos produtos': r.incompleto ? '—' : reais(r.custo),
-    'Lucro líquido': r.incompleto ? '—' : reais(r.lucro), 'Margem média': r.incompleto ? '—' : percentual(r.margem),
+    'Lucro líquido': r.incompleto ? '—' : reais(r.lucro), 'Margem': r.incompleto ? '—' : percentual(r.margem),
     'Total de pedidos': r.pedidos, 'Ticket médio': reais(r.ticket),
   }
   return <>
+    {r.estimado && !r.incompleto && <p className="aviso">O período inclui custos estimados na migração de pedidos antigos.</p>}
     {r.incompleto && <p className="aviso">Há produtos sem custo correspondente. Totais de custo, lucro, margem e ranking indisponíveis.</p>}
     <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
       {Object.entries(cards).map(([nome, valor]) => <div className="indicador min-w-0" key={nome}>

@@ -114,7 +114,7 @@ export function Checkout({ cliente, dividir, link, alterar, barca, resumo, pedid
         }
         if (whatsapp !== cliente.whatsapp && !confirm('Seu WhatsApp de acesso passará a ser ' + telefone(whatsapp) + '. Confirmar a alteração?')) return
         const entrada = {
-          endereco,
+          endereco, clienteEsperado: cliente.id,
           perfil: nome !== cliente.nome || whatsapp !== cliente.whatsapp ? { nome, whatsapp } : undefined,
           observacao: String(dados.get('observacao') ?? '').trim(),
           nomeCliente: nome, whatsappCliente: whatsapp, barcaId: barca.id,

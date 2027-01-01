@@ -1,19 +1,15 @@
 import type { Barca } from '../types/index.ts'
-import { resumirPix } from './barcaCalculations.ts'
-import { normalizarNome, type ProdutoEstoque } from './entradas.ts'
+import { centavos, resumirPix } from './barcaCalculations.ts'
 
-export function catalogoCustos(produtos: ProdutoEstoque[]) {
-  return new Map(produtos.map(p => [normalizarNome(p.nome) + ':' + p.unidade, p]))
-}
-
-function resultado(receita: number, custo: number, pedidos: number, incompleto: boolean) {
+function resultado(receita: number, custo: number, pedidos: number, incompleto: boolean, estimado: boolean) {
   const lucro = receita - custo
-  return { receita, custo, pedidos, lucro, margem: receita ? lucro / receita * 100 : 0, incompleto }
+  return { receita, custo, pedidos, lucro, margem: receita ? lucro / receita * 100 : 0, incompleto, estimado }
 }
 
 // Valores em centavos. Rateia ajustes do pedido sem incluir entrega no ranking.
-export function apurar(b: Barca, catalogo: ReturnType<typeof catalogoCustos>) {
-  let receita = 0, custo = 0, pedidos = 0, incompleto = false
+export function apurar(b: Barca) {
+  let receita = 0, custo = 0, pedidos = 0, incompleto = false, estimado = false
+  const custos = new Map(b.custosPedido?.map(c => [c.pedidoId + ':' + c.itemBarcaId, c]))
   const produtos = new Map<string, { nome: string, lucro: number }>()
   for (const p of b.pedidos) {
     if (p.status !== 'PAGO') continue
@@ -29,19 +25,21 @@ export function apurar(b: Barca, catalogo: ReturnType<typeof catalogoCustos>) {
       const valor = base ? Math.round(saldo * peso / base) : 0
       saldo -= valor
       base -= peso
-      const item = catalogo.get(normalizarNome(l.nome) + ':' + l.unidade)
+      const item = custos.get(p.id + ':' + l.itemBarcaId)
+      if (item?.estimado) estimado = true
       if (!item || !item.quantidadeBasePreco || item.precoCusto == null) {
         incompleto = true
         continue
       }
-      const gasto = Math.round(l.quantidade / item.quantidadeBasePreco * item.precoCusto * 100)
+      const gasto = centavos(l.quantidade, item.quantidadeBasePreco, item.precoCusto)
       custo += gasto
-      const produto = produtos.get(item.id) ?? { nome: item.nome, lucro: 0 }
+      const id = item.produtoId ?? l.itemBarcaId
+      const produto = produtos.get(id) ?? { nome: l.nome, lucro: 0 }
       produto.lucro += valor - gasto
-      produtos.set(item.id, produto)
+      produtos.set(id, produto)
     }
   }
-  return { ...resultado(receita, custo, pedidos, incompleto), produtos, id: b.id, titulo: b.titulo,
+  return { ...resultado(receita, custo, pedidos, incompleto, estimado), produtos, id: b.id, titulo: b.titulo,
     data: b.encerradaEm ?? b.updatedAt }
 }
 
@@ -58,7 +56,7 @@ export function consolidar(barcas: Apuracao[]) {
       produtos.set(id, { nome: p.nome, lucro: p.lucro + (produtos.get(id)?.lucro ?? 0) })
     }
   }
-  return { ...resultado(receita, custo, pedidos, barcas.some(b => b.incompleto)),
+  return { ...resultado(receita, custo, pedidos, barcas.some(b => b.incompleto), barcas.some(b => b.estimado)),
     ticket: pedidos ? receita / pedidos : 0,
     top: [...produtos.values()].filter(p => p.lucro > 0).sort((a,b) => b.lucro - a.lucro).slice(0,3) }
 }

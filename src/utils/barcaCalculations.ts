@@ -109,7 +109,7 @@ export function validarDivisao(divisao: number[] | undefined, quantidade: number
   return divisao.length > 1 ? [...divisao] : undefined
 }
 
-function centavos(quantidade: number, base: number, preco: number) {
+export function centavos(quantidade: number, base: number, preco: number) {
   // Quantidades em milésimos e preço em centavos, com um único arredondamento por linha.
   const divisor = BigInt(Math.round(base * 1000))
   const valor = BigInt(Math.round(quantidade * 1000)) * BigInt(Math.round(preco * 100))

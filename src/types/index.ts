@@ -53,6 +53,7 @@ export interface ItemPedido {
 }
 
 export interface NovoPedido {
+  clienteEsperado?: string
   perfil?: { nome: string, whatsapp: string }
   endereco?: string
   observacao?: string
@@ -68,6 +69,7 @@ export interface NovoPedidoAdmin extends NovoPedido {
 }
 
 export interface EdicaoPedido {
+  clienteEsperado?: string
   perfil?: NovoPedido['perfil']
   endereco?: string
   observacao?: string
@@ -156,7 +158,17 @@ export interface ResumoBarcaEncerrada extends Pick<Barca, 'id' | 'titulo' | 'des
 
 export type ResumoAtiva = Pick<Barca, 'id'|'titulo'|'status'|'tipo'|'metaTotal'|'totalReservado'|'encerramentoEm'|'pagamentosLiberados'>
 
+export interface CustoPedido {
+  pedidoId: string
+  itemBarcaId: string
+  produtoId?: string
+  precoCusto?: number
+  quantidadeBasePreco?: number
+  estimado: boolean
+}
+
 export interface Barca {
+  custosPedido?: CustoPedido[]
   tipo?: 'normal' | 'meta'
   metaTotal?: number
   totalReservado?: number

@@ -1,4 +1,4 @@
-import type { Barca, ItemBarca, Pedido } from '../types/index.ts'
+import type { CustoPedido, Barca, ItemBarca, Pedido } from '../types/index.ts'
 import { quantidadeDecimal, somarQuantidade, normalizarNome, unirEstoque, type Entrada, type Precos, type Mercadoria, type ProdutoDisponivel, type ProdutoEstoque, type Custo } from '../utils/entradas.ts'
 import { calcularQuantidadesReservadas } from '../utils/barcaCalculations.ts'
 import { tokenLocal } from './acessoPedido.ts'
@@ -77,6 +77,25 @@ async function local(): Promise<Local> {
   const dados = { produtos: [...produtos.values()], entradas, vinculos }
   converterEntradas(dados)
   return dados
+}
+
+// Demonstração: manter custos separados dos dados retornados à vitrine.
+export async function registrarCustosLocais(b: Barca, pedido: Pedido, estimado = false) {
+  const chave = chaveAmbiente('custos-pedido:' + pedido.id)
+  const registros: CustoPedido[] = JSON.parse(window.localStorage.getItem(chave) ?? '[]')
+  const dados = await local()
+  for (const { itemBarcaId } of pedido.itens) {
+    if (registros.some(r => r.itemBarcaId === itemBarcaId)) continue
+    const item = b.itens.find(i => i.id === itemBarcaId)
+    if (!item) continue
+    const id = dados.vinculos?.[item.id]
+    const produto = dados.produtos.find(p => p.unidade === item.unidade &&
+      (id ? p.id === id : normalizarNome(p.nome) === normalizarNome(item.nome)))
+    registros.push({ pedidoId: pedido.id, itemBarcaId, estimado, produtoId: produto?.id,
+      quantidadeBasePreco: produto?.quantidadeBasePreco, precoCusto: produto?.precoCusto })
+  }
+  window.localStorage.setItem(chave, JSON.stringify(registros))
+  return registros
 }
 
 async function rpc<T>(nome: string, args = {}): Promise<T> {
