@@ -71,7 +71,14 @@ export function montarEtiquetas(pedidos: PedidoEtiqueta[], somentePagos: boolean
 
 export async function gerarPdf(etiquetas: ReturnType<typeof montarEtiquetas>, fundo: Uint8Array) {
   const { jsPDF } = await import('jspdf')
-  const pdf = new jsPDF({ unit: 'mm', format: [100, 150], compress: true })
+  const formato: [number, number] = [100, 150]
+  const pdf = new jsPDF({ unit: 'mm', format: formato, orientation: 'portrait', compress: true })
+  // Enquadrar o desenho completo com pelo menos 4 mm livres em cada borda.
+  // A matriz do PDF recebe os deslocamentos em pontos, não em milímetros.
+  const [largura, altura] = formato
+  const escala = Math.min((largura - 8) / largura, (altura - 8) / altura)
+  const deslocamento = (1 - escala) * pdf.internal.scaleFactor / 2
+  const enquadramento = pdf.Matrix(escala, 0, 0, escala, largura * deslocamento, altura * deslocamento)
   // Coordenadas e linhas de base no PNG de 1365 × 2048, impresso em 100 × 150 mm.
   const mm = (px: number) => px * 100 / 1365
   function cobrir(x: number, y: number, largura: number, altura: number) {
@@ -95,7 +102,9 @@ export async function gerarPdf(etiquetas: ReturnType<typeof montarEtiquetas>, fu
   }
 
   for (const [i, e] of etiquetas.entries()) {
-    if (i) pdf.addPage([100, 150])
+    if (i) pdf.addPage(formato, 'portrait')
+    pdf.saveGraphicsState()
+    pdf.setCurrentTransformationMatrix(enquadramento)
     pdf.addImage(fundo, 'PNG', 0, 0, 100, 150, 'modelo')
     // Manter os rótulos originais e apagar os exemplos mesmo nos campos vazios.
     pdf.setFillColor(255, 255, 255)
@@ -121,6 +130,7 @@ export async function gerarPdf(etiquetas: ReturnType<typeof montarEtiquetas>, fu
     campo(e.pedido, 474, 457, 470, 38)
     campo(e.codigo, 437, 1566, 880, 54)
     campo('NF: ' + e.nf + ' / Série 1', 35, 1947, 855, 36)
+    pdf.restoreGraphicsState()
   }
   return pdf
 }
