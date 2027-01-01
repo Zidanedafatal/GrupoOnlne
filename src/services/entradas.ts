@@ -86,10 +86,12 @@ async function rpc<T>(nome: string, args = {}): Promise<T> {
   return doBanco<T>(data)
 }
 
-export async function mercadorias(): Promise<Mercadoria[]> {
+export type MercadoriaComSaldo = Mercadoria & { estoqueAtual: number }
+
+export async function mercadorias(): Promise<MercadoriaComSaldo[]> {
   await autorizar()
-  const itens = supabase ? await rpc<Mercadoria[]>('catalogo_estoque') : (await local()).produtos
-  return itens.map(({ id, nome, unidade, quantidadeBasePreco }) => ({ id, nome, unidade, quantidadeBasePreco }))
+  const itens = supabase ? await rpc<MercadoriaComSaldo[]>('catalogo_estoque') : (await local()).produtos
+  return itens.map(({ id, nome, unidade, quantidadeBasePreco, estoqueAtual }) => ({ id, nome, unidade, quantidadeBasePreco, estoqueAtual }))
 }
 
 export async function produtosDisponiveisBarca(): Promise<ProdutoDisponivel[]> {

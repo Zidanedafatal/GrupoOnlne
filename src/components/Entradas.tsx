@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { avaliar, mercadorias, listarEntradas, solicitar } from '../services/entradas'
+import { ChevronDown } from 'lucide-react'
+import { avaliar, mercadorias, listarEntradas, solicitar, type MercadoriaComSaldo } from '../services/entradas'
 import { MedidasEstoque, type CamposMedida } from './MedidasEstoque'
 import { quantidadeDecimal, somarQuantidade, normalizarNome, semelhante, type Mercadoria, type ProdutoEstoque, type Entrada, type Precos } from '../utils/entradas'
 import { formatarQuantidade } from '../utils/barcaCalculations'
@@ -25,13 +26,33 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
   const [item, escolher] = useState<Mercadoria>()
   const [enviando, bloquear] = useState(false)
   const [sucesso, confirmar] = useState(false)
-  const [itens, definir] = useState<Mercadoria[]>([])
+  const [itens, definir] = useState<MercadoriaComSaldo[]>([])
+  const [carregado, marcarCarregado] = useState(false)
   useEffect(() => {
-    mercadorias().then(definir).catch(e => avisar(e.message))
+    let ativo = true
+    mercadorias().then(dados => {
+      if (ativo) { definir(dados); marcarCarregado(true) }
+    }).catch(e => { if (ativo) avisar(e.message) })
+    return () => { ativo = false }
   }, [lista, avisar])
   const opcoes = itens.filter(i => semelhante(i.nome, nome))
   const repetido = opcoes.some(i => normalizarNome(i.nome) === normalizarNome(nome))
-  return <section className="produto my-4">
+  return <div className="my-4 grid items-start gap-4 md:grid-cols-2">
+    <section className="produto min-w-0">
+      <div className="linha flex-wrap">
+        <h2>Estoque atual</h2>
+        <button type="button" onClick={recarregar}>Atualizar</button>
+      </div>
+      {!carregado && !erro && <p role="status">Carregando estoque…</p>}
+      {carregado && !itens.length && <small>Nenhuma mercadoria cadastrada.</small>}
+      <ul className="mt-3 max-h-64 divide-y divide-slate-100 overflow-y-auto md:max-h-96">
+        {itens.map(i => <li key={i.id} className="linha py-3 pr-2 text-sm">
+          <span>{i.nome}</span>
+          <b className="verde shrink-0">{i.estoqueAtual == null ? 'Saldo indisponível' : formatarQuantidade(i.estoqueAtual, i.unidade)}</b>
+        </li>)}
+      </ul>
+    </section>
+    <section className="produto min-w-0">
     <h2>Solicitar entrada de mercadoria</h2>
     <form className="grid gap-3 mt-4" onSubmit={async e => {
       e.preventDefault()
@@ -74,14 +95,21 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
       {sucesso && <p role="status">Solicitação enviada para aprovação.</p>}
       {erro && <p role="alert">{erro}</p>}
     </form>
-    <div className="linha flex-wrap mt-4"><h3>Minhas solicitações</h3>
+    </section>
+    <details className="produto group min-w-0 md:col-span-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+        Minhas solicitações ({lista.length})
+        <ChevronDown aria-hidden className="verde transition-transform group-open:rotate-180"/>
+      </summary>
+    <div className="mt-4">
       <button type="button" onClick={recarregar}>Atualizar lista</button></div>
     {!lista.length && <small>Nenhuma solicitação enviada.</small>}
     {lista.map(r => <div key={r.id} className="linha flex-wrap text-sm py-2">
       <span>{r.nomeItem} · +{r.quantidade.toLocaleString('pt-BR')} {itens.find(i => i.id === r.produtoId)?.unidade}</span>
       <b className={r.status === 'rejeitado' ? 'perigo' : 'verde'}>{r.status[0].toUpperCase() + r.status.slice(1)}</b>
     </div>)}
-  </section>
+    </details>
+  </div>
 }
 
 function Revisao({ entrada, item, ocupado, decidir }: {

@@ -86,7 +86,7 @@ export function AdminPage() {
   const [clientes, definirClientes] = useState<Cliente[]>()
   const [erroClientes, avisarClientes] = useState('')
   useEffect(() => {
-    if (!conta) return
+    if (conta?.role !== 'ceo') return
     let ativo = true
     function consultar() {
       gerirClientes().then(lista => {
@@ -248,14 +248,14 @@ export function AdminPage() {
     {barca && aba < 4 && <Compartilhar barca={barca} ambiente={conta.ambiente}/>}
     {barca && aba < 3 && <Etiquetas key={'entregas-' + barca.id} pedidos={barca.pedidos} enderecos={enderecos} mostrar={mostrarEnderecos}/>}
     {barca && aba < 3 && <Ciclo key={barca.id} barca={barca} atualizar={atualizar}/>}
-    <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências', 'Financeiro'] : ['Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
+    <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências', 'Financeiro'] : ['Estoque e Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
       onClick={() => { mudar(i); if (i === 6) void fila() }}>{nome}
       {i === 6 && pendencias && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{pendencias.length}</span>}</button>)}
-      <button aria-pressed={aba === 9} onClick={() => mudar(9)}>Clientes
+      {ceo && <button aria-pressed={aba === 9} onClick={() => mudar(9)}>Clientes
         {clientes && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{clientes.filter(c => c.status === 'pendente').length}</span>}
-      </button>
+      </button>}
     </nav>
-    {aba === 9 && (erroClientes ? <p role="alert">{erroClientes}</p> : clientes
+    {ceo && aba === 9 && (erroClientes ? <p role="alert">{erroClientes}</p> : clientes
       ? <Clientes lista={clientes} atualizar={definirClientes}/> : <p role="status">Carregando clientes…</p>)}
     {erro && <p role="alert">{erro}</p>}
     {config === null && <p role="alert">Configurações indisponíveis. Confira a conexão e a migration_configuracoes_sistema.sql e recarregue a página.</p>}

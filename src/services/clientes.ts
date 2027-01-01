@@ -1,6 +1,6 @@
 import { barcasLocais, desvincularClienteLocal } from './barcasLocais.ts'
 import { ambienteLoja, chaveAmbiente } from './ambiente.ts'
-import { exigirAdmin } from './authService.ts'
+import { getSession } from './authService.ts'
 import { supabase } from './supabaseClient.ts'
 import { doBanco } from './supabaseMapping.ts'
 import type { NovoPedido, StatusPedido, UnidadeMedida } from '../types/index.ts'
@@ -127,7 +127,7 @@ export async function gerirClientes(acao: AcaoCliente = 'listar', cliente?: stri
     if (error) falhaTecnica(acao, error)
     return doBanco(data)
   }
-  await exigirAdmin()
+  if ((await getSession())?.role !== 'ceo') throw new Error('Acesso restrito.')
   const lista = registros()
   if (acao !== 'listar') {
     const c = lista.find(c => c.id === cliente)
@@ -156,7 +156,7 @@ export async function historicoCliente(cliente: string): Promise<HistoricoClient
     if (error) falhaTecnica('historico_cliente', error)
     return doBanco(data)
   }
-  await exigirAdmin()
+  if ((await getSession())?.role !== 'ceo') throw new Error('Acesso restrito.')
   const conta = registros().find(c => c.id === cliente)
   if (!conta) throw new Error('Cliente indisponível.')
   const pedidos = barcasLocais().flatMap(b => b.pedidos.filter(p => p.clienteId === cliente).map(p => ({
