@@ -1,0 +1,65 @@
+.acesso {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 48px 24px;
+  background: white;
+  color: #334155;
+  --esmeralda: #0b6e4f;
+}
+.acesso-card, .acesso form { display: grid; gap: 22px; min-width: 0 }
+.acesso-card { width: min(100%, 360px) }
+.acesso .marca {
+  justify-content: center;
+  color: var(--esmeralda);
+  font-size: 1.75rem;
+  margin: 0 0 6px;
+}
+.acesso .marca svg { width: 34px; height: 34px }
+.acesso :focus-visible { outline-color: var(--esmeralda) }
+.acesso input {
+  height: 54px;
+  background: white;
+  border-color: #e2e8f0;
+  transition: border-color .18s, box-shadow .18s;
+}
+.acesso input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 2px rgb(16 185 129 / 20%);
+}
+.acesso-campo { display: flex; position: relative; align-items: center; margin-top: 7px; color: var(--esmeralda) }
+.acesso-campo > svg { position: absolute; left: 16px; width: 21px; pointer-events: none }
+.acesso-campo input { margin: 0; padding-left: 48px; color: #1e293b }
+.acesso-campo input[name=senha] { padding-right: 52px }
+.acesso-pin { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+.acesso-pin input { min-width: 0; text-align: center; font-size: 24px; color: var(--esmeralda) }
+.acesso button.acesso-enviar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 16px;
+  color: white;
+  font-weight: 650;
+  background: linear-gradient(110deg, #0b7957, #065f46);
+  box-shadow: 0 6px 14px #065f4626;
+  transition: transform .15s;
+}
+.acesso button.acesso-enviar:enabled:active { transform: scale(.98) }
+.acesso button.acesso-enviar:disabled { opacity: .8 }
+.acesso [role=alert] { color: #b42318 }
+@media (min-width: 640px) {
+  .acesso { background: #f8fbf9 }
+  .acesso-card {
+    width: min(100%, 440px);
+    padding: 42px 40px;
+    background: white;
+    border-radius: 28px;
+    box-shadow: 0 16px 54px #065f4612, 0 2px 8px #065f4608;
+  }
+}

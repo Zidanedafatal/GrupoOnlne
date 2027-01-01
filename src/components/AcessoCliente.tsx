@@ -1,7 +1,45 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ShoppingBag } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Info, ShoppingBag } from 'lucide-react'
+import { BotaoAcesso, TelaAcesso } from './TelaAcesso'
 import { acessar, chaveSessao, sessaoCliente, type ContaCliente } from '../services/clientes'
 import { ClientePage } from '../pages/ClientePage'
+
+function CampoPin() {
+  const [digitos, definir] = useState(['', '', '', ''])
+  const campos = useRef<(HTMLInputElement | null)[]>([])
+
+  function preencher(indice: number, texto: string) {
+    if (!/^\d{0,4}$/.test(texto)) return
+    const inicio = texto.length === 4 ? 0 : indice
+    const novos = [...digitos]
+    novos.splice(inicio, texto.length || 1, ...(texto ? [...texto] : ['']))
+    definir(novos.slice(0, 4))
+    campos.current[Math.min(3, inicio + texto.length)]?.focus()
+  }
+
+  return <fieldset className="min-w-0">
+    <legend className="text-sm font-semibold">PIN de 4 dígitos</legend>
+    <input type="hidden" name="pin" value={digitos.join('')}/>
+    <div className="acesso-pin">
+      {digitos.map((valor, i) => <input key={i} ref={el => { campos.current[i] = el }}
+        aria-label={`Dígito ${i + 1} do PIN`} type="password" inputMode="numeric" maxLength={1}
+        autoComplete="off" required value={valor} onFocus={e => e.currentTarget.select()}
+        onClick={e => e.currentTarget.select()}
+        onChange={e => preencher(i, e.target.value)}
+        onKeyDown={e => {
+          if (e.key !== 'Backspace') return
+          e.preventDefault()
+          preencher(valor ? i : Math.max(0, i - 1), '')
+          campos.current[i - 1]?.focus()
+        }}
+        onPaste={e => {
+          e.preventDefault()
+          const texto = e.clipboardData.getData('text').trim()
+          if (texto) preencher(i, texto)
+        }}/>)}
+    </div>
+  </fieldset>
+}
 
 export function AcessoCliente() {
   const [conta, definir] = useState<ContaCliente | null>(null)
@@ -83,9 +121,8 @@ export function AcessoCliente() {
     <ClientePage cliente={conta} atualizarPerfil={perfil => definir({ ...perfil, sessao: conta.sessao })}/>
   </>
 
-  return <main className="mx-auto max-w-md px-4 py-12">
-    <section className="produto grid gap-5">
-      <div className="marca"><ShoppingBag/> Acesso à vitrine</div>
+  return <TelaAcesso>
+      <h1 className="marca"><ShoppingBag/> Acesso à vitrine</h1>
       {conta ? <>
         <p role="status">{conta.status === 'pendente'
           ? 'Cadastro recebido! Aguarde a aprovação para acessar a vitrine.'
@@ -94,21 +131,27 @@ export function AcessoCliente() {
           onClick={() => void entrar()}>{ocupado ? 'Consultando…' : 'Atualizar status'}</button>}
         <button disabled={ocupado} onClick={sair}>Voltar ao login</button>
       </> : <>
-        <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+        <div className="relative grid grid-cols-2 rounded-full bg-[#edf5f1] p-1 text-sm font-semibold">
+          <span aria-hidden className={'absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-sm transition-transform ' + (cadastro ? 'translate-x-full' : '')}/>
           {['Entrar','Primeiro acesso'].map((titulo,i) => <button key={titulo} disabled={ocupado}
-            className="rounded-lg py-3 aria-pressed:bg-white aria-pressed:text-emerald-800"
+            className="relative rounded-full py-3 text-slate-600 transition-colors aria-pressed:text-emerald-800"
             aria-pressed={cadastro === !!i} onClick={() => { cadastrar(!!i); avisar('') }}>{titulo}</button>)}
         </div>
-        <form key={String(cadastro)} className="grid gap-4" onSubmit={entrar}>
+        <form key={String(cadastro)} onSubmit={entrar}>
           {cadastro && <label>Nome completo<input name="nome" autoComplete="name" required maxLength={120}/></label>}
-          <label>WhatsApp com DDD<input name="telefone" type="tel" autoComplete="tel" required placeholder="(11) 99999-9999"/></label>
-          <label>PIN de 4 dígitos<input name="pin" type="password" inputMode="numeric"
-            autoComplete={cadastro ? 'new-password' : 'current-password'} required/></label>
-          <button className="acao justify-center p-3" disabled={ocupado}>{ocupado ? 'Aguarde…' : cadastro ? 'Criar conta' : 'Entrar'}</button>
-          <small>{cadastro ? 'O organizador precisa aprovar seu cadastro.' : 'Esqueceu o PIN? Peça ao organizador para redefini-lo.'}</small>
+          <label>WhatsApp com DDD<span className="acesso-campo">
+            <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+              <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M3.5 17A10 10 0 1 1 7 20.7L2 22Z"/>
+              <path d="M8 6.7q1-.4 1.4.5l1 2.3q.2.5-.3 1l-.8 1q1.4 2.5 4 3.4l1.2-1.4q.3-.4.9-.1l2.3 1.1q.5.2.3 1.1c-.3 1.7-2.2 2.4-4 1.9-3.6-1-7.8-5-7.5-8.3Q6.6 7.5 8 6.7"/>
+            </svg>
+            <input name="telefone" type="tel" autoComplete="tel" required placeholder="(11) 99999-9999"/>
+          </span></label>
+          <CampoPin/>
+          <BotaoAcesso ocupado={ocupado}>{cadastro ? 'Criar acesso' : 'Entrar'}</BotaoAcesso>
+          <small className="flex justify-center gap-2"><Info size={17} className="shrink-0 text-emerald-700"/>
+            {cadastro ? 'O organizador precisa aprovar seu cadastro.' : 'Esqueceu o PIN? Peça ao organizador para redefini-lo.'}</small>
         </form>
       </>}
       {erro && <p className="aviso" role="alert">{erro}</p>}
-    </section>
-  </main>
+  </TelaAcesso>
 }

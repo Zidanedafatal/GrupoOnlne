@@ -27,7 +27,8 @@ import { EditarPedidoAdmin } from '../components/EditarPedidoAdmin'
 import { localizador, fusoPedidos } from '../utils/localizador'
 import { Fechamento } from '../components/Fechamento'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { LogOut, ShoppingBasket } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, FlaskConical, Lock, LogOut, Mail, ShoppingBasket } from 'lucide-react'
+import { BotaoAcesso, TelaAcesso } from '../components/TelaAcesso'
 import { getSession, login, logout, type Sessao } from '../services/authService'
 import { encerrarBarca, listarBarcasEncerradas, lerBarcaEncerrada, saveBarca, totaisBarca } from '../services/storageService'
 import { getBarca, updatePedidoStatus } from '../services/storageService'
@@ -46,6 +47,8 @@ const rotulos = {
 }
 
 export function AdminPage() {
+  const [visivel, mostrarSenha] = useState(false)
+  const [entrando, definirEntrando] = useState(false)
   const [config, definirConfig] = useState<typeof padrao | null>()
   const [conta, definirConta] = useState<Sessao | null>()
   const [barca, atualizar] = useState<Barca | null>()
@@ -158,11 +161,15 @@ export function AdminPage() {
   async function entrar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const dados = new FormData(e.currentTarget)
+    definirEntrando(true)
     try {
       definirConta(await login(String(dados.get('email')), String(dados.get('senha'))))
+      mostrarSenha(false)
       avisar('')
     } catch (ex) {
       avisar(ex instanceof Error ? ex.message : 'Falha ao entrar.')
+    } finally {
+      definirEntrando(false)
     }
   }
 
@@ -187,24 +194,36 @@ export function AdminPage() {
   }
 
   const marca = <div className="marca"><ShoppingBasket/>Barca</div>
-  if (!conta) return <main className="grid min-h-dvh place-items-center p-4">
-    <form className="produto grid w-full max-w-sm gap-5" onSubmit={entrar}>
+  if (!conta) return <TelaAcesso>
+    <form onSubmit={entrar}>
       {marca}
-      <div>
-        <h1 className="text-2xl">Acesso ao painel</h1>
-        <p className="mt-1 text-sm">Entre com sua conta de CEO ou Gestor.</p>
+      <div className="text-center">
+        <h1 style={{ margin: 0, fontSize: '1.6rem' }} className="text-slate-900">Acesso ao Painel</h1>
+        <p className="mt-2 text-sm text-slate-500">Digite seu login</p>
       </div>
       {ambienteLoja() === 'teste' && <b className="bg-amber-100 p-2 rounded-lg">AMBIENTE DE TESTE</b>}
       {!isSupabaseConfigured && ambienteLoja() === 'teste' && <small>Demonstração local · teste@barca.com / admin123</small>}
-      <label>E-mail<input type="email" name="email" autoComplete="username" required/></label>
-      <label>Senha<input type="password" name="senha" autoComplete="current-password" required/></label>
+      <label>E-mail<span className="acesso-campo"><Mail aria-hidden/>
+        <input type="email" name="email" placeholder="exemplo@empresa.com" autoComplete="username" required/>
+      </span></label>
+      <div>
+        <label htmlFor="senha">Senha</label>
+        <div className="acesso-campo"><Lock aria-hidden/>
+          <input id="senha" type={visivel ? 'text' : 'password'} name="senha" autoComplete="current-password" required/>
+          <button type="button" className="absolute right-1 grid size-11 place-items-center rounded-xl"
+            aria-label={visivel ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => mostrarSenha(!visivel)}>
+            {visivel ? <EyeOff size={20}/> : <Eye size={20}/>}
+          </button>
+        </div>
+      </div>
       {erro && <p role="alert">{erro}</p>}
-      <button className="acao" disabled={conta === undefined}>Entrar</button>
+      <BotaoAcesso ocupado={entrando || conta === undefined}>Entrar <ArrowRight size={20} aria-hidden/></BotaoAcesso>
       {ambienteLoja() === 'principal'
-        ? <a className="verde text-center" target="_blank" rel="noopener noreferrer" href="/admin?ambiente=teste">Abrir ambiente de teste</a>
+        ? <a className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-800 underline decoration-emerald-200 underline-offset-4"
+          target="_blank" rel="noopener noreferrer" href="/admin?ambiente=teste"><FlaskConical size={17}/>Abrir ambiente de teste</a>
         : <a className="verde text-center" href="/admin">Voltar ao painel principal</a>}
     </form>
-  </main>
+  </TelaAcesso>
 
   const ceo = podeVerEstoque(conta.role)
   return <Sistema.Provider value={config ?? padrao}><main className="gestor">
