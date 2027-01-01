@@ -10,7 +10,7 @@ const fracao = (b: ResumoAtiva) => quantidade(b.totalReservado) + ' / ' + quanti
 
 
 export function Barcas({ b, painel }: { b: Barca, painel?: {
-  ambiente: string, aba: number, criar: () => void, atualizar: (b: Barca) => void
+  ambiente: string, aba: number, atualizar: (b: Barca) => void
 } }) {
   const [aviso, informar] = useState('')
   const [ocupado, bloquear] = useState(false)
@@ -35,7 +35,6 @@ export function Barcas({ b, painel }: { b: Barca, painel?: {
     {mostrar && <>
       <div className="linha flex-wrap gap-2">
         <b>{painel ? 'Suas barcas' : 'Barcas rolando agora'}</b>
-        {painel && <button className="acao" onClick={painel.criar}>+ Nova barca</button>}
       </div>
       <div className="grid gap-2" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,9rem),1fr))'}}>
         {lista.map(i => <a key={i.id} href={caminhoBarca(i.id,painel?.aba)}

@@ -21,8 +21,8 @@ export function LinksLoja({ ambiente }: { ambiente: string }) {
     }
   }
   return <div className="my-3">
-    <div className="grid grid-cols-2 gap-2 sm:flex">
-      <button type="button" onClick={copiar}><Copy size={16} className="shrink-0"/>Copiar link da loja</button>
+    <div className="links-painel">
+      <button type="button" onClick={copiar}><Copy size={16} className="shrink-0"/>Copiar link</button>
       <a href={url} target="_blank" rel="noopener noreferrer" className="alternativa gap-1 bg-white">
         <ExternalLink size={16} className="shrink-0"/>Abrir área do cliente
       </a>

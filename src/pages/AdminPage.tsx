@@ -27,7 +27,7 @@ import { EditarPedidoAdmin } from '../components/EditarPedidoAdmin'
 import { localizador, fusoPedidos } from '../utils/localizador'
 import { Fechamento } from '../components/Fechamento'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, Eye, EyeOff, FlaskConical, Lock, LogOut, Mail, ShoppingBasket } from 'lucide-react'
+import { BadgeCheck, ClipboardList, History, Settings, Boxes, Clock3, Wallet, Plus, Users, SlidersHorizontal, RefreshCw, ChevronDown, ArrowRight, Eye, EyeOff, FlaskConical, Lock, LogOut, Mail, ShoppingBasket } from 'lucide-react'
 import { BotaoAcesso, TelaAcesso } from '../components/TelaAcesso'
 import { getSession, login, logout, type Sessao } from '../services/authService'
 import { encerrarBarca, listarBarcasEncerradas, lerBarcaEncerrada, saveBarca, totaisBarca } from '../services/storageService'
@@ -39,7 +39,7 @@ import { ListaCompras } from '../components/ListaCompras'
 import { ConfigurarBarca, DadosBarca } from '../components/ConfigurarBarca'
 import './admin.css'
 
-const abas = ['Conferência de Pix', 'Configurar Barca', 'Lista de Compras', 'Histórico', 'Configurações']
+const abas = ['Conferência de Pix', 'Configurar Barca', 'Lista de Compras']
 const filtros = ['TODOS', 'AGUARDANDO_CONFIRMACAO', 'AGUARDANDO_PIX', 'PAGAR_DEPOIS', 'PAGO', 'CANCELADO'] as const
 const rotulos = {
   TODOS: 'Todos', PAGAR_DEPOIS: 'Pagar depois', AGUARDANDO_CONFIRMACAO: 'Aguardando confirmação',
@@ -59,6 +59,7 @@ export function AdminPage() {
     return [0,1,2].includes(valor) ? valor : 0
   })
   const [enderecos, mostrarEnderecos] = useState(false)
+  const seletor = useRef<HTMLDetailsElement>(null)
   const [erro, avisar] = useState('')
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export function AdminPage() {
       if (b && !new URLSearchParams(location.search).has('barca')) history.replaceState(history.state,'',caminhoBarca(b.id))
       atualizar(b)
       atualizarRevisao(v => v + 1)
-      registrar(new Date().toLocaleTimeString('pt-BR'))
+      registrar(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
       avisar('')
     } catch (e) {
       if (leitura === versao.current) avisar(e instanceof Error ? e.message : 'Falha ao atualizar.')
@@ -226,35 +227,60 @@ export function AdminPage() {
   </TelaAcesso>
 
   const ceo = podeVerEstoque(conta.role)
+  const menu: { id: number, nome: string, Icone: typeof Plus, total?: number }[] = [
+    ...(barca === null ? [{ id: 0, nome: 'Nova barca', Icone: Plus }]
+      : abas.map((nome, id) => ({ id, nome, Icone: [BadgeCheck, SlidersHorizontal, ClipboardList][id] }))),
+    { id: 3, nome: 'Histórico', Icone: History },
+    { id: 5, nome: ceo ? 'Estoque & Margem' : 'Estoque e Entradas', Icone: Boxes },
+    ...(ceo ? [
+      { id: 6, nome: 'Pendências', Icone: Clock3, total: pendencias?.length },
+      { id: 7, nome: 'Financeiro', Icone: Wallet },
+    ] : []),
+    { id: 4, nome: 'Configurações', Icone: Settings },
+    ...(ceo ? [{ id: 9, nome: 'Clientes', Icone: Users, total: clientes?.filter(c => c.status === 'pendente').length }] : []),
+  ]
   return <Sistema.Provider value={config ?? padrao}><main className="gestor">
-    <header className="linha flex-wrap">{marca}<small className="ml-auto break-all">{conta.email}</small>
-      <button onClick={sair}><LogOut size={16}/> Sair</button>
+    <header className="topo-painel">
+      {marca}
+      <small className="ml-auto hidden min-w-0 truncate md:block">{conta.email}</small>
+      <span className={'perfil ' + (ceo ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-800')}>{ceo ? 'CEO' : 'Gestor'}</span>
+      <button title="Sair" aria-label="Sair" onClick={sair}><LogOut size={18}/></button>
     </header>
-    {conta.ambiente === 'principal'
-      ? <div className="linha flex-wrap"><small>Perfil · Principal</small>
-          <a className="verde text-sm" target="_blank" rel="noopener noreferrer" href="/admin?ambiente=teste">Abrir ambiente de teste</a></div>
-      : <p className="rounded-xl bg-amber-100 p-3 text-center font-bold text-amber-950">
-          {conta.ambiente === 'teste' ? 'AMBIENTE DE TESTE' : 'Ambiente · ' + conta.ambiente}</p>}
-    <div className="linha flex-wrap">
-      <h1>{ceo ? 'Painel do CEO' : 'Painel do Gestor'}</h1>
-      <div className="flex items-center gap-2">
-        <small aria-live="polite">{hora && 'Atualizado às ' + hora}</small>
-        <button onClick={carregar}>Atualizar</button>
+    <div className="linha text-xs">
+      <div className="flex items-center">
+        <span aria-live="polite">{hora && 'Atualizado às ' + hora}</span>
+        <button className="atualizar-painel" title="Atualizar" aria-label="Atualizar" onClick={carregar}><RefreshCw size={15}/></button>
       </div>
+      {conta.ambiente === 'principal'
+        ? <a className="verde underline underline-offset-2" target="_blank" rel="noopener noreferrer" href="/admin?ambiente=teste">Abrir ambiente de teste</a>
+        : <b className="rounded-full bg-amber-100 px-2 py-1 text-amber-950">
+          {conta.ambiente === 'teste' ? 'AMBIENTE DE TESTE' : 'Ambiente · ' + conta.ambiente}</b>}
     </div>
+    <h1>{ceo ? 'Painel do CEO' : 'Painel do Gestor'}</h1>
     <LinksLoja ambiente={conta.ambiente}/>
-    {barca && <Barcas key={'seletor-' + barca.id} b={barca} painel={{ambiente:conta.ambiente, aba:aba<3?aba:0,
-      criar: () => mudar(8), atualizar}}/>}
-    {barca && aba < 4 && <Compartilhar barca={barca} ambiente={conta.ambiente}/>}
-    {barca && aba < 3 && <Etiquetas key={'entregas-' + barca.id} pedidos={barca.pedidos} enderecos={enderecos} mostrar={mostrarEnderecos}/>}
-    {barca && aba < 3 && <Ciclo key={barca.id} barca={barca} atualizar={atualizar}/>}
-    <nav>{(barca === null ? ['Nova barca', '', '', 'Histórico', 'Configurações'] : abas).concat(ceo ? ['Estoque & Margem', 'Pendências', 'Financeiro'] : ['Estoque e Entradas']).map((nome, i) => nome && <button key={nome} aria-pressed={aba === i || (barca === null && aba < 3 && i === 0)}
-      onClick={() => { mudar(i); if (i === 6) void fila() }}>{nome}
-      {i === 6 && pendencias && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{pendencias.length}</span>}</button>)}
-      {ceo && <button aria-pressed={aba === 9} onClick={() => mudar(9)}>Clientes
-        {clientes && <span className="rounded-full bg-amber-100 px-2 text-amber-950">{clientes.filter(c => c.status === 'pendente').length}</span>}
-      </button>}
+    <nav aria-label="Painel">
+      {menu.map(({ id, nome, Icone, total }) =>
+        <button key={id} aria-pressed={aba === id || (barca === null && aba < 3 && id === 0)}
+          onClick={() => { mudar(id); if (id === 6) void fila() }}>
+          <span className="flex items-center gap-1"><Icone size={20} aria-hidden/>
+            {total != null && <span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{total}</span>}
+          </span>
+          <span>{nome}</span>
+        </button>)}
     </nav>
+    {barca && <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+      <details ref={seletor} className="group col-span-full row-start-1 min-w-0">
+        <summary className="seletor-barca">
+          <span className="truncate">{barca.titulo}</span>
+          <ChevronDown size={16} className="shrink-0 group-open:rotate-180"/>
+        </summary>
+        <Barcas key={'seletor-' + barca.id} b={barca} painel={{ ambiente: conta.ambiente, aba: aba < 3 ? aba : 0, atualizar }}/>
+        {aba < 4 && <Compartilhar barca={barca} ambiente={conta.ambiente}/>}
+        {aba < 3 && <Etiquetas key={'entregas-' + barca.id} pedidos={barca.pedidos} enderecos={enderecos} mostrar={mostrarEnderecos}/>}
+        {aba < 3 && <Ciclo key={barca.id} barca={barca} atualizar={atualizar}/>}
+      </details>
+      <button className="acao col-start-2 row-start-1" onClick={() => mudar(8)}>+ Nova barca</button>
+    </div>}
     {ceo && aba === 9 && (erroClientes ? <p role="alert">{erroClientes}</p> : clientes
       ? <Clientes lista={clientes} atualizar={definirClientes}/> : <p role="status">Carregando clientes…</p>)}
     {erro && <p role="alert">{erro}</p>}
@@ -265,11 +291,14 @@ export function AdminPage() {
     {aba === 5 && (ceo ? <EstoqueMargem revisao={String(revisao)}/> : <SolicitarEntrada revisao={String(revisao)}/>)}
     {aba === 4 && (config ? <Configuracoes email={conta.email} sair={sair} atualizar={definirConfig}/> :
       config === undefined && <p role="status">Carregando configurações…</p>)}
-    {(aba === 8 || (ceo && aba === 7) || aba === 3 || (aba < 3 && barca === null && config !== undefined)) && <Historico financeiro={aba === 7} revisao={revisao} recarregarFila={fila} ceo={ceo} key={String(aba) + barca?.id} criar={aba !== 3 && aba !== 7}
+    {(aba === 8 || (ceo && aba === 7) || aba === 3 || (aba < 3 && barca === null && config !== undefined)) && <Historico financeiro={aba === 7} revisao={revisao} recarregarFila={fila} cancelar={() => mudar(barca ? 0 : 3)} ceo={ceo} key={String(aba) + barca?.id} criar={aba !== 3 && aba !== 7}
       atualizar={b => { if (b) location.assign(caminhoBarca(b.id,1)) }}/>}
     {barca && aba === 0 && <Conferencia barca={barca} atualizar={atualizar}/>}
     {barca && aba === 1 && <ConfigurarBarca revisao={revisao} ceo={ceo} barca={barca} atualizar={atualizar}/>}
-    {barca && aba === 2 && <ListaCompras barca={barca} atualizar={atualizar} abrirEnderecos={() => mostrarEnderecos(true)}/>}
+    {barca && aba === 2 && <ListaCompras barca={barca} atualizar={atualizar} abrirEnderecos={() => {
+      if (seletor.current) seletor.current.open = true
+      mostrarEnderecos(true)
+    }}/>}
   </main></Sistema.Provider>
 }
 
@@ -461,7 +490,7 @@ function data(iso: string) {
   return new Date(iso).toLocaleDateString('pt-BR', { timeZone: fusoPedidos })
 }
 
-function Historico({ financeiro, criar, atualizar, ceo, recarregarFila, revisao }: { financeiro: boolean, revisao: number, recarregarFila: () => Promise<void>, ceo: boolean, criar: boolean, atualizar: (b: Barca) => void }) {
+function Historico({ cancelar, financeiro, criar, atualizar, ceo, recarregarFila, revisao }: { cancelar: () => void, financeiro: boolean, revisao: number, recarregarFila: () => Promise<void>, ceo: boolean, criar: boolean, atualizar: (b: Barca) => void }) {
   const [lista, definir] = useState<ResumoBarcaEncerrada[]>()
   const resultados = useResultados(ceo && !criar && !financeiro ? lista : undefined)
   const [detalhe, abrir] = useState<Barca>()
@@ -487,7 +516,7 @@ function Historico({ financeiro, criar, atualizar, ceo, recarregarFila, revisao 
 
   if (!lista) return <p role="status">{erro || 'Consultando histórico…'}</p>
   if (financeiro) return <Financeiro lista={lista}/>
-  if (criar) return <DadosBarca revisao={revisao} permitirCopia={ceo} anterior={lista[0]} atualizar={atualizar}/>
+  if (criar) return <DadosBarca cancelar={cancelar} revisao={revisao} permitirCopia={ceo} anterior={lista[0]} atualizar={atualizar}/>
   if (detalhe) return <section className="grid gap-4">
     <button className="justify-self-start" onClick={() => abrir(undefined)}>Voltar ao Histórico</button>
     <h2>{detalhe.titulo}</h2>

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { avaliar, mercadorias, listarEntradas, solicitar, type MercadoriaComSaldo } from '../services/entradas'
 import { MedidasEstoque, type CamposMedida } from './MedidasEstoque'
 import { quantidadeDecimal, somarQuantidade, normalizarNome, semelhante, type Mercadoria, type ProdutoEstoque, type Entrada, type Precos } from '../utils/entradas'
@@ -27,6 +27,12 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
   const [enviando, bloquear] = useState(false)
   const [sucesso, confirmar] = useState(false)
   const [itens, definir] = useState<MercadoriaComSaldo[]>([])
+  const [busca, buscar] = useState('')
+  const [aberto, abrir] = useState(false)
+  const campoNome = useRef<HTMLInputElement>(null)
+  const termo = normalizarNome(busca)
+  const filtrados = itens.filter(i => normalizarNome(i.nome).includes(termo))
+  useEffect(() => { if (aberto) campoNome.current?.focus() }, [aberto])
   const [carregado, marcarCarregado] = useState(false)
   useEffect(() => {
     let ativo = true
@@ -37,23 +43,42 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
   }, [lista, avisar])
   const opcoes = itens.filter(i => semelhante(i.nome, nome))
   const repetido = opcoes.some(i => normalizarNome(i.nome) === normalizarNome(nome))
-  return <div className="my-4 grid items-start gap-4 md:grid-cols-2">
+  return <div className="grid min-w-0 gap-3">
     <section className="produto min-w-0">
       <div className="linha flex-wrap">
         <h2>Estoque atual</h2>
-        <button type="button" onClick={recarregar}>Atualizar</button>
+        <button type="button" className="acao" aria-expanded={aberto} aria-controls="nova-entrada" onClick={() => abrir(!aberto)}>
+          <Plus size={16}/> Nova entrada
+        </button>
       </div>
+      <label className="relative mt-3 block">
+        <Search aria-hidden size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+        <input type="search" aria-label="Buscar item" placeholder="Buscar item..." style={{ paddingLeft: 38 }}
+          value={busca} onChange={e => buscar(e.target.value)}/>
+      </label>
+      {carregado && !!itens.length && !filtrados.length && <small>Nenhum item encontrado.</small>}
       {!carregado && !erro && <p role="status">Carregando estoque…</p>}
       {carregado && !itens.length && <small>Nenhuma mercadoria cadastrada.</small>}
+      {erro && !aberto && <p role="alert">{erro}</p>}
       <ul className="mt-3 max-h-64 divide-y divide-slate-100 overflow-y-auto md:max-h-96">
-        {itens.map(i => <li key={i.id} className="linha py-3 pr-2 text-sm">
-          <span>{i.nome}</span>
-          <b className="verde shrink-0">{i.estoqueAtual == null ? 'Saldo indisponível' : formatarQuantidade(i.estoqueAtual, i.unidade)}</b>
-        </li>)}
+        {filtrados.map(i => {
+          const baixo = i.estoqueAtual <= i.quantidadeBasePreco
+          return <li key={i.id} className="linha py-3 pr-1 text-sm">
+            <div className="min-w-0">
+              <b>{i.nome}</b>
+              <small className="block">{i.estoqueAtual == null ? 'Saldo indisponível' : formatarQuantidade(i.estoqueAtual, i.unidade)}</small>
+            </div>
+            {i.estoqueAtual != null && <span className={'shrink-0 rounded-full px-2 py-1 text-xs font-semibold ' +
+              (baixo ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800')}>
+              {baixo ? 'Estoque Baixo' : 'Em estoque'}
+            </span>}
+          </li>
+        })}
       </ul>
     </section>
-    <section className="produto min-w-0">
-    <h2>Solicitar entrada de mercadoria</h2>
+    <section id="nova-entrada" hidden={!aberto} className="produto min-w-0">
+    <div className="linha"><h2>Solicitar entrada de mercadoria</h2>
+      <button type="button" onClick={() => abrir(false)}>Fechar</button></div>
     <form className="grid gap-3 mt-4" onSubmit={async e => {
       e.preventDefault()
       const form = e.currentTarget
@@ -73,7 +98,7 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
       }
     }}>
       <label>Nome do item
-        <input required maxLength={160} autoComplete="off" value={nome} onChange={e => {
+        <input ref={campoNome} required maxLength={160} autoComplete="off" value={nome} onChange={e => {
           digitar(e.target.value)
           escolher(undefined)
           confirmar(false)
@@ -96,7 +121,7 @@ export function SolicitarEntrada({ revisao }: { revisao: string }) {
       {erro && <p role="alert">{erro}</p>}
     </form>
     </section>
-    <details className="produto group min-w-0 md:col-span-2">
+    <details className="produto group min-w-0">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
         Minhas solicitações ({lista.length})
         <ChevronDown aria-hidden className="verde transition-transform group-open:rotate-180"/>

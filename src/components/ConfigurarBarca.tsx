@@ -1,5 +1,5 @@
 import { Encomenda } from './Barcas'
-import { GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
+import { Pencil, ChevronDown, GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
 import { useContext, useEffect, type PointerEvent } from 'react'
 import { produtosDisponiveisBarca } from '../services/entradas'
 import { normalizarNome, quantidadeDecimal, type ProdutoDisponivel } from '../utils/entradas'
@@ -289,12 +289,13 @@ function Editor({ barca, item, reserva, salvar }: {
 }
 
 type DadosProps = {
+  cancelar?: () => void
   permitirCopia?: boolean
   revisao?: number
   atualizar: (b: Barca) => void
 } & ({ barca: Barca, salvar: Salvar, anterior?: never } | { barca?: never, salvar?: never, anterior?: ResumoBarcaEncerrada })
 
-export function DadosBarca({ barca, salvar, atualizar, anterior, permitirCopia, revisao }: DadosProps) {
+export function DadosBarca({ cancelar, barca, salvar, atualizar, anterior, permitirCopia, revisao }: DadosProps) {
   const p = useContext(Sistema).padroesOperacao
   const origem = barca ?? anterior
   const [copiar, marcarCopia] = useState(!!permitirCopia && p.copiar)
@@ -379,14 +380,14 @@ export function DadosBarca({ barca, salvar, atualizar, anterior, permitirCopia, 
 
 
   return (
-    <form className="produto campos" onSubmit={configurar}>
+    <form className={barca ? 'produto campos' : 'produto campos nova-barca'} onSubmit={configurar}>
       <h2>{barca ? 'Dados da barca e Pix' : 'Criar nova barca'}</h2>
-      <label>{barca ? 'Título' : 'Título da nova barca'}<input placeholder="Barca de Sábado - Atacado" name="titulo" defaultValue={barca?.titulo} required/></label>
+      <label>{barca ? 'Título' : 'Título da nova barca'}<input placeholder="Barca de Sábado - Atacado" name="titulo" defaultValue={barca?.titulo} required/>{!barca && <Pencil aria-hidden size={16}/>}</label>
       {!barca && <>
         <label>Tipo de barca<select value={tipo} onChange={e => tipoBarca(e.target.value === 'meta' ? 'meta' : 'normal')}>
           <option value="normal">Barca normal (com prazo)</option>
           <option value="meta">Barca com meta (encomenda coletiva)</option>
-        </select></label>
+        </select><ChevronDown aria-hidden size={18}/></label>
         {tipo === 'meta' && <label>Meta geral (quantidade)<input type="number" name="metaTotal" min="0.001" step="0.001" required/></label>}
       </>}
       <label>Data limite (hora local){tipo === 'meta' && ' · opcional'}<input name="prazo" type="datetime-local" defaultValue={dataLocal(barca?.encerramentoEm)}/></label>
@@ -456,7 +457,8 @@ export function DadosBarca({ barca, salvar, atualizar, anterior, permitirCopia, 
         </fieldset>
       </>}
       {erro && <p className="col-span-full" role="alert">{erro}</p>}
-      <button disabled={ocupado || (reusar && !arquivo)} className="acao col-span-full">{barca ? 'Salvar configurações' : 'Criar nova barca'}</button>
+      <button disabled={ocupado || (reusar && !arquivo)} className="acao col-span-full">{barca ? 'Salvar configurações' : '+ Criar barca'}</button>
+      {!barca && cancelar && <button type="button" className="cancelar col-span-full" disabled={ocupado} onClick={cancelar}>Cancelar</button>}
     </form>
   )
 }

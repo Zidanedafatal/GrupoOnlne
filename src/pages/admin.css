@@ -2,9 +2,45 @@
 .gestor :is(button,select,textarea,.indicador) { border-radius: 12px; border: 1px solid #d9e4de; background: white }
 .gestor button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: .85rem; padding: 9px 12px; min-height: 42px; font-weight: 600 }
 .gestor :is(button[aria-pressed=true],.acao) { background: #076344; color: white }
-.gestor nav,.filtros { display: flex; gap: 6px; margin: 20px 0 }
-.gestor nav { flex-wrap: wrap }
-.gestor nav button { flex: 1 1 96px; padding: 10px 6px }
+.filtros { display: flex; gap: 6px; margin: 20px 0 }
+.gestor { --green: #0b6e4f; color: #1e293b }
+.topo-painel { display: flex; gap: 10px; align-items: center; height: 56px }
+.topo-painel .marca { margin-right: auto; font-size: 1.45rem }
+.perfil { border-radius: 99px; padding: 4px 12px; font-size: .8rem; font-weight: 700 }
+.gestor .topo-painel button { min-height: 36px; width: 36px; padding: 0 }
+.gestor .topo-painel + .linha { color: #64748b }
+.gestor button.atualizar-painel { border: 0; background: transparent; color: var(--green); min-height: 32px; padding: 7px 9px }
+.gestor > h1 { margin: 4px 0; font-size: 1.55rem }
+.links-painel { display: flex; gap: 8px }
+.gestor .links-painel :is(button,a) {
+  flex: 1 1 auto; font-size: .8rem; font-weight: 600; min-height: 40px; gap: 6px;
+  padding: 7px; color: var(--green); border: 1px solid #cde4db; border-radius: 12px;
+}
+.gestor nav { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 14px 0 }
+.gestor nav button {
+  flex-direction: column; gap: 5px; padding: 7px 2px; min-height: 68px;
+  font-size: .75rem; line-height: 1.15; text-wrap: balance; color: #334155; border-color: #e2e8f0;
+}
+.gestor nav button[aria-pressed=true], .gestor button.acao { background: var(--green); color: white; border-color: transparent }
+.gestor .produto { border-radius: 16px; border-color: #e2e8f0; padding: 16px }
+.gestor .produto h2 { font-size: 1.15rem }
+.seletor-barca {
+  display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+  margin-right: 132px; min-height: 42px; padding: 8px 10px; gap: 4px;
+  border-radius: 12px; border: 1px solid #e2e8f0; background: white; font-size: .85rem; font-weight: 600;
+}
+.gestor .nova-barca > label { position: relative }
+.gestor .nova-barca > label > svg { position: absolute; right: 14px; top: 44px; color: #64748b; pointer-events: none }
+.gestor .nova-barca > label > :is(input,textarea,select), .gestor input[type=search] { border-color: #e2e8f0; background: #fff }
+.nova-barca label:has(> svg) :is(input,select) { padding-right: 36px; appearance: none }
+.gestor .nova-barca button.acao { width: 100%; min-height: 48px; font-size: 1rem }
+.gestor button.cancelar { background: transparent; border: none; color: #64748b }
+@media (min-width: 768px) {
+  .gestor nav { display: flex }
+  .gestor nav button { flex: 1 1 0; min-width: 0; min-height: 78px }
+  .gestor .links-painel :is(button,a) { flex: none; padding-inline: 16px }
+  .gestor .produto { padding: 22px }
+}
 .filtros { flex-wrap: wrap }
 .filtros button { border-radius: 24px; font-size: .8rem }
 .indicador { display: grid; align-content: space-between; gap: 10px; padding: 16px }
@@ -54,6 +90,3 @@
 .gestor dialog.encerrar { margin: auto; width: min(430px, 92vw); max-height: 90dvh; border-radius: 18px; padding: 20px; overflow: auto }
 .gestor dialog.encerrar::backdrop { background: #10271db3 }
 .campos :is(label,fieldset) { min-width: 0 }
-@media (max-width: 600px) {
-  .gestor nav { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
-}
